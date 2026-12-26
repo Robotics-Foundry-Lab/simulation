@@ -2,10 +2,15 @@
 
 Left infrared and depth come from the same render at 60 Hz: even frames are infrared, odd ones depth,
 like the flashing emitter of the real camera, 1/60 s apart. Noise and holes are added by sim_adapter.
+
+The renderer delivers images a frame late and sometimes skips one, and a camera with a lower rate keeps
+returning its old image in between. So the number of the rendered frame decides which images are read, not
+the main loop, and it also gives the time stamp. Otherwise left and right are 1/60 s apart, 8 px in a turn.
 """
 
 from isaacsim.sensors.experimental.rtx import CameraSensor, RtxCamera
 import numpy as np
+import omni.replicator.core as rep
 from pxr import Gf
 import warp as wp
 
@@ -29,8 +34,8 @@ class Cameras:
     def __init__(self, cfg, poses):
         self.cfg, rates, on = cfg, cfg['rates'], set(cfg['sensors'])
         self.hz = rates['render']
+        self.sensors, self.rendered, self.last = {}, None, None
         self.every = {n: self.hz // rates[n] for n in ('infra', 'depth', 'color')}
-        self.sensors = {}
         if on & {'infra', 'depth'}:
             wanted = (['rgb'] if 'infra' in on else []) + (['distance_to_image_plane'] if 'depth' in on else [])
             self._add('infra1', 'infra', poses, self.hz if len(wanted) == 2 else rates['depth'], wanted)
@@ -51,6 +56,9 @@ class Cameras:
         c = self.cfg['camera']
         camera.camera.set_clipping_ranges(c['near'], c['far'])
         self.sensors[name] = CameraSensor(camera, resolution=(k['height'], k['width']), annotators=annotators)
+        if self.rendered is None:
+            self.rendered = rep.annotators.get('ReferenceTime')     # the same for all cameras
+            self.rendered.attach(self.sensors[name]._hydra_texture.path)
 
     def _grey(self, name):
         data, _ = self.sensors[name].get_data('rgb')
@@ -60,19 +68,27 @@ class Cameras:
         wp.launch(grey, data.shape[:2], inputs=[data], outputs=[out], device=data.device)
         return out.numpy()
 
-    def read(self, frame):
-        """Images due at render frame number `frame`: list of (topic name, encoding, array)."""
-        on, out = self.cfg['sensors'], []
+    def read(self):
+        """Images of a newly rendered frame: list of (time stamp, topic name, encoding, array)."""
+        ref = self.rendered.get_data()
+        if not ref or not ref.get('referenceTimeDenominator'):
+            return []
+        # Cameras with a lower rate render on the multiples of their period
+        frame = round(int(ref['referenceTimeNumerator']) * self.hz / int(ref['referenceTimeDenominator']))
+        if frame == self.last:
+            return []
+        self.last = frame
+        t, on, out = frame / self.hz, self.cfg['sensors'], []
         if 'infra' in on and frame % self.every['infra'] == 0:
             left, right = self._grey('infra1'), self._grey('infra2')
             if left is not None and right is not None:
-                out += [('infra_1', 'mono8', left), ('infra_2', 'mono8', right)]
+                out += [(t, 'infra_1', 'mono8', left), (t, 'infra_2', 'mono8', right)]
         if 'depth' in on and frame % self.every['depth'] == (1 if 'infra' in on else 0):
             data, _ = self.sensors['infra1'].get_data('distance_to_image_plane')
             if data is not None:
-                out.append(('depth', '32FC1', data.numpy()[..., 0]))
+                out.append((t, 'depth', '32FC1', data.numpy()[..., 0]))
         if 'color' in on and frame % self.every['color'] == 0:
             data, _ = self.sensors['color'].get_data('rgb')
             if data is not None:
-                out.append(('color', 'rgb8', data.numpy()))
+                out.append((t, 'color', 'rgb8', data.numpy()))
         return out

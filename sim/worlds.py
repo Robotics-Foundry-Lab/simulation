@@ -114,6 +114,16 @@ def calib(**_):
         max_map_error=0.05)
 
 
+def loop(**_):
+    """20 m around furniture and back to the start, for the drift of cuVSLAM and the EKF."""
+    return World('loop', 'Loop of 20 m through a room with texture on all walls',
+                 room(-1.0, 7.0, -1.0, 5.0) + table('table', 3.6, 2.0, 1.4, 0.8)
+                 + office_chair('chair', 2.0, 2.2, 0.4)
+                 + [box('cupboard', 5.0, 2.2, 0, 0.4, 0.8, 1.2, texture='noise')],
+                 goals=[(3.0, 0.0, 0.0), (6.0, 0.0, 1.57), (6.0, 4.0, 3.14), (3.0, 4.0, 3.14), (0.0, 4.0, -1.57),
+                        (0.0, 0.0, 0.0)], max_map_error=0.08)
+
+
 def empty(**_):
     """Only a floor; for the slip and speed calibration."""
     return World('empty', 'Only a floor', [], size=(60.0, 60.0))
@@ -237,7 +247,7 @@ def flat(map_yaml=None, scene_json=None, **_):
     return World('flat', 'The real home', prims, size=size)
 
 
-WORLDS = {'calib': calib, 'empty': empty, 'shoe': shoe_on_path, 'chair': chair_base, 'narrow': narrow_passage,
+WORLDS = {'calib': calib, 'loop': loop, 'empty': empty, 'shoe': shoe_on_path, 'chair': chair_base, 'narrow': narrow_passage,
           'beside': low_object_beside, 'blank_wall': blank_wall, 'flat': flat}
 OBSTACLE_SCENES = ('shoe', 'chair', 'narrow', 'beside', 'blank_wall')
 

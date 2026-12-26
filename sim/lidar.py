@@ -12,7 +12,7 @@ class RtxLidar:
 
     def __init__(self, cfg):
         c, rate = cfg['lidar'], cfg['rates']['lidar']
-        self.rays, self.far = c['rays'], c['far']
+        self.rays, self.far, self.period = c['rays'], c['far'], 1.0 / rate
         self.sensor = LidarSensor(Lidar(
             f'{BASE}/laser/rtx', tick_rate=float(rate),     # must equal scanRateBaseHz, else partial scans
             accumulate_outputs=True,
@@ -55,4 +55,5 @@ class RtxLidar:
         index = np.round((azimuth + np.pi) / step).astype(int) % self.rays
         hit = (distance > 0) & (distance < self.far)
         ranges[index[hit]] = distance[hit]
-        return gmo.timestampNs * 1e-9, -np.pi, step, ranges
+        # The time stamp of the renderer belongs to azimuth 0, the middle of the turn
+        return gmo.timestampNs * 1e-9 - self.period / 2, -np.pi, step, ranges

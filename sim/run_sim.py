@@ -80,6 +80,7 @@ def run(app, args, cfg, world):
     import carb
     import omni.timeline
     import omni.usd
+    import warp as wp
     from isaacsim.core.simulation_manager import SimulationEvent, SimulationManager
     import isaacsim.core.experimental.utils.app as app_utils
 
@@ -191,8 +192,9 @@ def run(app, args, cfg, world):
             if scan:
                 io.scan(*scan)
         if cameras:
-            for name, encoding, pixels in cameras.read(frame):
-                io.image(t, name, encoding, pixels)
+            wp.synchronize()        # otherwise every fifth frame or so is overwritten by the next one
+            for stamp, name, encoding, pixels in cameras.read():
+                io.image(stamp, name, encoding, pixels)
         spent['sensors'] += time.perf_counter() - tick
         frame += 1
         wall = time.monotonic()

@@ -48,6 +48,73 @@ def compare(out, name, measured, exact, limit, far):
     out.add(f'{name} hit/no hit differs', disagree, disagree < 0.03, '< 0.03')
 
 
+def disparity(left, right, rows, cols, search=range(-25, 60), h=8, w=14):
+    """Block matching at the given pixels; nan where the image has too little texture."""
+    left, right, out = left.astype(np.float32), right.astype(np.float32), np.full(rows.shape, np.nan)
+    for i, (y, x) in enumerate(zip(rows, cols)):
+        block = left[y - h:y + h + 1, x - w:x + w + 1]
+        if np.abs(np.diff(block, axis=1)).mean() < 4:
+            continue
+        cost = np.array([np.abs(block - right[y - h:y + h + 1, x - w - s:x + w + 1 - s]).mean() for s in search])
+        k = cost.argmin()
+        if 0 < k < len(cost) - 1 and cost[k] < 0.35 * np.median(cost):
+            out[i] = search[k] + 0.5 * (cost[k - 1] - cost[k + 1]) / (cost[k - 1] - 2 * cost[k] + cost[k + 1])
+    return out
+
+
+def check_turning(out, d, cfg, prims, poses, pose_at, rate_at):
+    """Time stamps, and left against right image: errors there only show while the robot turns."""
+    def turning(name, count=8):
+        times = [i for i, t in enumerate(d[f'{name}_t'][:-1])
+                 if min(abs(rate_at(t - 0.1)), abs(rate_at(t)), abs(rate_at(t + 0.1))) > 0.3]
+        return times[:: max(1, len(times) // count)]
+
+    if 'scan' in d and turning('scan'):
+        n, errors = cfg['lidar']['rays'], []
+        for i in turning('scan'):
+            for k in range(0, n, 24):
+                a = -np.pi + k * 2 * np.pi / n
+                m = pose_at(d['scan_t'][i] + k / n / cfg['rates']['lidar']) @ poses['laser']
+                exact = geometry.raycast(m[:3, 3], (m[:3, :3] @ [np.cos(a), np.sin(a), 0.0])[None], prims, near=0.0)[0]
+                errors.append(abs(d['scan'][i][k] - exact))
+        error = float(np.nanmedian(errors))
+        out.add('scan while turning, median error m', error, error < 0.005, '< 0.005')
+    if not {'depth', 'infra_1', 'infra_2'} <= set(d):
+        return
+    k = simconfig.intrinsics(cfg, 'infra')
+    v, u = (x.ravel() for x in np.mgrid[20:k['height'] - 20:20, 100:k['width'] - 80:20])
+    rays = np.stack([(u + 0.5 - k['cx']) / k['fx'], (v + 0.5 - k['cy']) / k['fy'], np.ones(u.shape)], -1)
+    norm = np.linalg.norm(rays, axis=-1)
+
+    def exact_depth(t):
+        m = pose_at(t) @ poses['infra1']
+        return geometry.raycast(m[:3, 3], (rays / norm[:, None]) @ m[:3, :3].T, prims, near=0.0) / norm
+
+    lags, best = np.arange(-3, 3.1, 0.5) / 60, []
+    for i in turning('depth'):
+        measured, t = d['depth'][i][v, u], d['depth_t'][i]
+        errors = []
+        for lag in lags:
+            exact = exact_depth(t + lag)
+            ok = (measured < 15) & (exact < 15)
+            errors.append(np.median(np.abs(measured - exact)[ok]) if ok.any() else np.inf)
+        best.append(lags[int(np.argmin(errors))])
+    if best:
+        lag = float(np.mean(best))
+        out.add('depth time stamp error s', lag, abs(lag) < 0.012, '< 0.012')
+    offsets = []
+    for i in turning('infra_1'):
+        t = d['infra_1_t'][i]
+        j = np.abs(d['infra_2_t'] - t).argmin()
+        exact = exact_depth(t)
+        difference = disparity(d['infra_1'][i], d['infra_2'][j], v, u) - k['fx'] * cfg['camera']['baseline'] / exact
+        difference = difference[np.isfinite(difference) & (exact < 15)]
+        if len(difference) > 15:
+            offsets.append(abs(np.median(difference)))
+    if offsets:
+        out.add('left/right offset while turning px', float(max(offsets)), max(offsets) < 0.5, '< 0.5')
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     p.add_argument('recording')
@@ -63,9 +130,10 @@ def main():
     truth_t, truth, wheels = d['truth_t'], d['truth'], d['wheels']
     robot, r = cfg['robot'], cfg['robot']['wheel_radius']
 
+    smooth = np.column_stack([truth[:, :3], np.unwrap(truth[:, 3]), truth[:, 9]])
+
     def pose_at(t):
-        i = min(np.searchsorted(truth_t, t), len(truth_t) - 1)
-        x, y, z, yaw = truth[i, :4]
+        x, y, z, yaw = (np.interp(t, truth_t, smooth[:, i]) for i in range(4))
         return simconfig.pose([x, y, z], simconfig.rpy_matrix(0, 0, yaw))
 
     def still(t, before=0.25):
@@ -124,6 +192,9 @@ def main():
                     str(cfg['rates'][hz]))
             if name in ('infra_1', 'infra_2', 'color'):
                 out.add(f'{name} mean brightness', float(d[name].mean()), bool(20 < d[name].mean() < 235), '20-235')
+
+    check_turning(out, full if 'scan' in d else d, cfg, prims, poses, pose_at,
+                  lambda t: np.interp(t, truth_t, smooth[:, 4]))
 
     if 'imu' in d:
         t, imu = d['imu_t'], d['imu']

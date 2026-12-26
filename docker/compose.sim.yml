@@ -4,7 +4,8 @@
 #   --profile windows  receives the data of an Isaac Sim that runs directly on Windows
 #   --profile mock     small simulator without GPU instead of Isaac Sim (runs everywhere)
 #   --profile robot    transformations, motor_control, joy_to_twist from the neighbouring repositories
-#   --profile nav      navigation (Isaac ROS, x86_64), needs an NVIDIA GPU
+#   --profile nav-isaac the robot's navigation image with cuVSLAM and nvblox for x86_64, needs an NVIDIA GPU
+#   --profile nav-cuda  the same launch file with cuVSLAM and nvblox from Debian packages; smaller
 #   --profile nav-lite the same SLAM, EKF and Nav2 config without Isaac ROS and GPU (sensors of "base")
 #
 # ROS_DOMAIN_ID is 42 for every service and deliberately not configurable: on domain 0 the commands
@@ -123,6 +124,51 @@ services:
       NAV_TOF: ${NAV_TOF:-false}
     command: ["bash", "/simulation/docker/start_nav_lite.sh"]
 
+  # The robot's launch file with cuVSLAM and nvblox. navigation-isaac has the robot's own image, built for x86_64;
+  # navigation-cuda takes both from Debian packages (6 GB instead of a 22 GB download)
+  navigation-isaac: &nav-gpu
+    build:
+      context: ..
+      dockerfile: docker/nav_isaac.Dockerfile   # needs the image of navigation-base
+      additional_contexts: {navigation: "${ROBOT_WS:-../..}/navigation"}
+    image: roberta-sim-navigation
+    container_name: navigation-isaac
+    profiles: [nav-isaac]
+    network_mode: host
+    ipc: host
+    init: true
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]
+    volumes: *ros-volumes
+    environment:
+      <<: *sim-env
+      RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
+      NVIDIA_DRIVER_CAPABILITIES: all
+      USE_VSLAM: ${USE_VSLAM:-false}
+      USE_NVBLOX: ${USE_NVBLOX:-false}
+      USE_NAVIGATION: ${USE_NAVIGATION:-true}
+    entrypoint: []
+    command: ["bash", "/simulation/docker/start_nav_gpu.sh"]
+
+  navigation-cuda:
+    <<: *nav-gpu
+    build: {context: .., dockerfile: docker/nav_cuda.Dockerfile}   # needs the image of navigation-lite
+    image: roberta-sim-nav-cuda
+    container_name: navigation-cuda
+    profiles: [nav-cuda]
+
+  # Only built: the unchanged Dockerfile of the navigation repository
+  navigation-base:
+    build:
+      context: ${ROBOT_WS:-../..}/navigation
+      dockerfile: .devcontainer/Dockerfile
+      args:
+        BASE_IMAGE: ${ISAAC_ROS_BASE_IMAGE:-nvcr.io/nvidia/isaac/ros:x86_64-ros2_humble_f8edad8d48e9aa1b5b240c2374c55d60}
+    image: roberta-sim-navigation-base
+    profiles: [nav-base]
+
   # ---- the robot's own containers, unchanged except for domain, clock and serial port
   transformations:
     extends: {file: ../../transformations/.devcontainer/docker-compose.yml, service: transformations}
@@ -152,18 +198,4 @@ services:
     build: *robot-build
     command: *robot-command
     environment: *sim-env
-    restart: "no"
-
-  navigation:
-    extends: {file: ../../navigation/.devcontainer/docker-compose.yml, service: navigation}
-    profiles: [nav]
-    build:
-      args:
-        BASE_IMAGE: ${ISAAC_ROS_BASE_IMAGE:-nvcr.io/nvidia/isaac/ros:x86_64-ros2_humble_f8edad8d48e9aa1b5b240c2374c55d60}
-    environment:
-      <<: *sim-env
-      USE_REALSENSE: "false"
-      USE_VSLAM: ${USE_VSLAM:-false}
-      USE_NVBLOX: ${USE_NVBLOX:-false}
-      USE_NAVIGATION: ${USE_NAVIGATION:-true}
     restart: "no"
