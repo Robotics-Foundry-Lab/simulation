@@ -137,6 +137,10 @@ def run(app, args, cfg, world):
     app_utils.play()
     app.update()
     drive = robot.Drive(cfg, world)
+    if args.gui:
+        from isaacsim.core.rendering_manager import ViewportManager
+        view = '/OmniverseKit_Persp'
+        ViewportManager.set_camera_view(view, eye=[-1.0, -0.6, 1.0], target=[0.4, 0.0, 0.1])
 
     step = [0]
     failure = []
@@ -183,6 +187,9 @@ def run(app, args, cfg, world):
         command = io.wheel_command(now - begin if args.record else now)
         drive.set_targets(command)
         tick = time.perf_counter()
+        if args.gui and frame % 2 == 0 and step[0] > first_steps:
+            # Follow the robot, but keep the direction and distance that were chosen with the mouse
+            ViewportManager.set_camera_view(view, target=[float(v) for v in drive.position], relative_tracking=True)
         app.update()
         spent['update'] += time.perf_counter() - tick
         tick = time.perf_counter()

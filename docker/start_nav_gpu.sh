@@ -4,8 +4,9 @@
 # simulator replaces it) and in the run logs (not written).
 set -e
 source /opt/ros/humble/setup.bash
-# navigation-isaac: realsense-ros and the Isaac ROS sources, compiled as on the robot
-for ws in /opt/ros_ws /workspaces/navigation; do
+# navigation-isaac: realsense-ros and the Isaac ROS sources, compiled as on the robot. The first run of
+# setup_isaac.sh changes into isaac_ros_nvblox before it builds, so that is where its result is
+for ws in /opt/ros_ws /workspaces/navigation/src/isaac_utils/isaac_ros_nvblox; do
     [ ! -f $ws/install/setup.bash ] || source $ws/install/setup.bash
 done
 mkdir -p /opt/nav_ws/src

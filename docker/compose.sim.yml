@@ -71,7 +71,7 @@ services:
     profiles: [windows]
     network_mode: bridge
     ipc: private
-    ports: ["127.0.0.1:7042:7042"]
+    ports: ["127.0.0.1:7042:7042", "127.0.0.1:8766:8766"]     # simulator, Foxglove
     command: ["python3", "/simulation/tools/relay.py", "--forward"]
 
   isaac-sim:
@@ -159,13 +159,24 @@ services:
     container_name: navigation-cuda
     profiles: [nav-cuda]
 
-  # Only built: the unchanged Dockerfile of the navigation repository
+  # Only built, in this order (docker/sim.sh does it).
+  # NVIDIA's image with fresh package lists: the Dockerfile of the navigation repository installs without
+  # apt-get update, and the lists in the image do not fit NVIDIA's server any more. The key of yarn has expired.
+  isaac-ros-x86:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM ${ISAAC_ROS_BASE_IMAGE:-nvcr.io/nvidia/isaac/ros:x86_64-ros2_humble_f8edad8d48e9aa1b5b240c2374c55d60}
+        RUN rm -f /etc/apt/sources.list.d/yarn.list && apt-get update --allow-releaseinfo-change
+    image: roberta-sim-isaac-ros
+    profiles: [nav-base]
+
+  # The unchanged Dockerfile of the navigation repository
   navigation-base:
     build:
       context: ${ROBOT_WS:-../..}/navigation
       dockerfile: .devcontainer/Dockerfile
-      args:
-        BASE_IMAGE: ${ISAAC_ROS_BASE_IMAGE:-nvcr.io/nvidia/isaac/ros:x86_64-ros2_humble_f8edad8d48e9aa1b5b240c2374c55d60}
+      args: {BASE_IMAGE: roberta-sim-isaac-ros}
     image: roberta-sim-navigation-base
     profiles: [nav-base]
 

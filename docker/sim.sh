@@ -3,6 +3,8 @@
 #
 #   docker/sim.sh up [--sim isaac|windows|mock] [--world calib] [--profile base] [--nav lite|tof|cuda|isaac|none]
 #                    [--wheels emulator|bridge] [--gui] [-- more arguments for run_sim.py]
+#   docker/sim.sh goal X Y [YAW]     send the robot there: m and degrees, seen from where it started
+#   docker/sim.sh drive              drive with the keyboard
 #   docker/sim.sh down | logs [service] | check
 #
 # --sim windows: Isaac Sim runs directly on Windows (ISAAC_PYTHON in docker/.env), everything else in Docker.
@@ -19,7 +21,7 @@ ALL=(--profile windows --profile isaac --profile mock --profile robot --profile 
 [ -f docker/.env ] && { set -a; source docker/.env; set +a; }
 
 fail() { echo "$*" >&2; exit 1; }
-usage() { sed -n '2,11s/^# \{0,1\}//p' "$0"; exit "${1:-0}"; }
+usage() { sed -n '2,13s/^# \{0,1\}//p' "$0"; exit "${1:-0}"; }
 
 check_isaac_host() {
     # Isaac Sim needs Vulkan ray tracing, which containers on WSL2/Docker Desktop do not get
@@ -99,9 +101,11 @@ and if you agree write OMNI_KIT_ACCEPT_EULA=YES into docker/.env."
         tof) export NAV_TOF=true; use+=(--profile nav-lite) ;;
         cuda|isaac)
             use+=(--profile "nav-$nav")
-            local base=roberta-sim-nav-lite service=navigation-lite
-            [ "$nav" = cuda ] || { base=roberta-sim-navigation-base service=navigation-base; }
-            docker image inspect $base >/dev/null 2>&1 || docker compose -f $FILE build $service
+            # The image is built on top of others, which compose does not build by itself
+            local base=roberta-sim-nav-lite services_base=(navigation-lite) service
+            [ "$nav" = cuda ] || { base=roberta-sim-navigation-base; services_base=(isaac-ros-x86 navigation-base); }
+            docker image inspect $base >/dev/null 2>&1 \
+                || for service in "${services_base[@]}"; do docker compose -f $FILE build "$service"; done
             case "$SIM_PROFILE" in
                 depth) export USE_NVBLOX=true ;;
                 full|split|hil) export USE_NVBLOX=true USE_VSLAM=true ;;
@@ -125,7 +129,20 @@ and if you agree write OMNI_KIT_ACCEPT_EULA=YES into docker/.env."
     echo "Running in ROS domain 42. Stop with docker/sim.sh down"
 }
 
+in_navigation() {
+    # drive.py in the running navigation container: actions need the same middleware as Nav2
+    local container tty=()
+    container=$(docker ps --format '{{.Names}}' | grep -m1 '^navigation-') || fail "No navigation is running (docker/sim.sh up)"
+    [ ! -t 0 ] || tty=(-it)
+    local run=(docker exec "${tty[@]}" "$container" bash -c \
+        'source /opt/ros/humble/setup.bash && exec python3 /simulation/tools/drive.py "$@"' drive "$@")
+    # The terminal of Git Bash is none for Windows programs without winpty
+    if [ ${#tty[@]} -gt 0 ] && [ "${TERM_PROGRAM:-}" = mintty ]; then winpty "${run[@]}"; else "${run[@]}"; fi
+}
+
 case "${1:-}" in
+    goal) in_navigation "$@" ;;
+    drive) in_navigation keys ;;
     up) shift; up "$@" ;;
     down) docker compose -f $FILE "${ALL[@]}" down; stop_windows ;;
     logs) shift; docker compose -f $FILE "${ALL[@]}" logs -f --tail 50 "$@" ;;

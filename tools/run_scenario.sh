@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run one or more worlds from start to score: fresh simulator and SLAM for each, result in results/WORLD.json
 #
-#   tools/run_scenario.sh [--sim isaac|mock] [--profile base] [--nav lite|tof|cuda|isaac] WORLD...
+#   tools/run_scenario.sh [--sim isaac|mock] [--profile base] [--nav lite|tof|cuda|isaac] [--gui] WORLD...
 #
 # Exits with 1 when a world fails. The worlds are listed in sim/worlds.py.
 set -uo pipefail
@@ -12,6 +12,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --nav) nav=$2; options+=("$1" "$2"); shift 2 ;;
         --profile) profile=$2; options+=("$1" "$2"); shift 2 ;;
+        --gui) options+=("$1"); shift ;;
         --*) options+=("$1" "$2"); shift 2 ;;
         *) worlds+=("$1"); shift ;;
     esac

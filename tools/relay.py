@@ -18,6 +18,9 @@ import relay_io  # noqa: E402
 import simconfig  # noqa: E402
 
 
+FOXGLOVE = 8765
+
+
 def gateway():
     """The Docker host as seen from a bridge network."""
     for line in Path('/proc/net/route').read_text().splitlines()[1:]:
@@ -40,13 +43,13 @@ def copy(source, target):
             pass
 
 
-def forward():
-    server = socket.create_server(('0.0.0.0', relay_io.PORT))
-    print(f'Forwarding to {gateway()}:{relay_io.INNER_PORT}', flush=True)
+def forward(port, inner):
+    server = socket.create_server(('0.0.0.0', port))
+    print(f'Forwarding {port} to {gateway()}:{inner}', flush=True)
     while True:
         client = server.accept()[0]
         try:
-            relay = socket.create_connection((gateway(), relay_io.INNER_PORT), timeout=5.0)
+            relay = socket.create_connection((gateway(), inner), timeout=5.0)
         except OSError:
             client.close()
             continue
@@ -100,7 +103,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument('--forward', action='store_true')
     if parser.parse_args().forward:
-        forward()
+        # Another port outside: publishing 8765 would take it away from the navigation container
+        threading.Thread(target=forward, args=(FOXGLOVE + 1, FOXGLOVE), daemon=True).start()
+        forward(relay_io.PORT, relay_io.INNER_PORT)
     server = socket.create_server(('0.0.0.0', relay_io.INNER_PORT))
     # After a restart of the simulator the time starts again: the robot software has to be restarted anyway,
     # so one connection is enough. The container restarts this script for the next one.

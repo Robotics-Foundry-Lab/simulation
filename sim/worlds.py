@@ -124,6 +124,19 @@ def loop(**_):
                         (0.0, 0.0, 0.0)], max_map_error=0.08)
 
 
+def home(**_):
+    """A template for your own world: walls, a doorway and furniture; x forward, y left, all in m."""
+    return World('home', 'Two rooms with a doorway, for driving around',
+                 room(-1.0, 7.0, -2.5, 2.5) + [
+                     box('wall_a', 3.0, 1.55, 0, 0.1, 1.9, 2.4, texture='noise'),       # doorway of 1 m between them
+                     box('wall_b', 3.0, -1.45, 0, 0.1, 2.1, 2.4, texture='noise'),
+                     box('sofa', 1.0, 2.0, 0, 1.8, 0.8, 0.7, color=(0.25, 0.3, 0.45)),
+                     box('shelf', 6.75, 0.0, 0, 0.35, 1.6, 1.8, texture='wood')]
+                 + table('table', 5.0, 1.4, 1.2, 0.8) + office_chair('chair', 5.0, 0.3, 1.0)
+                 + shoe('shoe', 1.6, -1.2, 0.8),
+                 goals=[(2.0, 0.0, 0.0), (4.2, -0.5, 0.0), (6.0, -1.8, 1.57), (0.0, 0.0, 0.0)])
+
+
 def empty(**_):
     """Only a floor; for the slip and speed calibration."""
     return World('empty', 'Only a floor', [], size=(60.0, 60.0))
@@ -247,7 +260,7 @@ def flat(map_yaml=None, scene_json=None, **_):
     return World('flat', 'The real home', prims, size=size)
 
 
-WORLDS = {'calib': calib, 'loop': loop, 'empty': empty, 'shoe': shoe_on_path, 'chair': chair_base, 'narrow': narrow_passage,
+WORLDS = {'calib': calib, 'loop': loop, 'home': home, 'empty': empty, 'shoe': shoe_on_path, 'chair': chair_base, 'narrow': narrow_passage,
           'beside': low_object_beside, 'blank_wall': blank_wall, 'flat': flat}
 OBSTACLE_SCENES = ('shoe', 'chair', 'narrow', 'beside', 'blank_wall')
 
