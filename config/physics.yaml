@@ -1,0 +1,36 @@
+# Robot body, motors and floors. Same marks as sensors.yaml.
+
+robot:
+  wheel_radius: 0.03725         # [C] motor_control.py
+  wheel_width: 0.019            # [D]
+  half_wheelbase: 0.10771       # l_x [C]
+  half_track: 0.0855            # l_y [C]
+  mass: 3.0                     # kg, everything without the wheels [A] WEIGH IT (section 9)
+  wheel_mass: 0.30              # kg each, hub motor included [A]
+  center_of_mass: [0.0, 0.0, 0.07]              # [A]
+  footprint: [0.290, 0.190]     # m, length and width [C]
+  height: 0.1625                # [C]
+  # The front part starts above the ToF sensor, whose rays would otherwise start inside the collider
+  colliders:                    # [x0, x1, y0, y1, z0, z1]; underside 0.0625 m from the STL [C]
+    - [-0.140, 0.085, -0.066, 0.066, 0.0625, 0.125]
+    - [0.085, 0.125, -0.066, 0.066, 0.080, 0.125]
+
+motor:                          # DDSM210
+  rpm_limit: 210                # [C]
+  rpm_per_volt: 14.0            # no-load speed
+  battery_voltage: 11.1         # 3S pack; 14.8 for 4S
+  cutout_voltage: 9.0
+  max_torque: 0.8               # Nm [A]
+  drive_damping: 2.0            # Nm s/rad, stiffness of the speed controller [A]
+  ramp_rpm_per_s: 600.0         # [A], measure with speed steps (section 9)
+  odometry_yaw_slip: 0.8        # yaw_slip_factor of motor_control, used by wheel_bridge
+
+# Turning in place, the body turns slower than the wheels say. This ratio does not depend on the friction,
+# only on how much more grip the tyres have sideways than lengthwise (sim/tyres.py, docs/skid_steer.md).
+floors:
+  default:                      # slip ratio 0.78; the robot showed 0.76-0.82 in runs 0027 and 0032 [M]
+    friction: 0.8               # [A]
+    lateral_grip: 1.095         # [D] from the slip ratio
+  carpet:                       # slip ratio 0.67 like run 0038 [M]
+    friction: 0.8               # [A]
+    lateral_grip: 1.225         # [D] from the slip ratio

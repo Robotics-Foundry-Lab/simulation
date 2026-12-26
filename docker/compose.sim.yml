@@ -1,0 +1,150 @@
+# The whole simulation in Docker. Start it with docker/sim.sh, which checks the host first.
+#
+#   --profile isaac    Isaac Sim 6.2.0 (Ubuntu host with NVIDIA driver; NOT on Windows/WSL2: no Vulkan)
+#   --profile mock     small simulator without GPU instead of Isaac Sim (runs everywhere)
+#   --profile robot    transformations, motor_control, joy_to_twist from the neighbouring repositories
+#   --profile nav      navigation (Isaac ROS, x86_64), needs an NVIDIA GPU
+#   --profile nav-lite the same SLAM, EKF and Nav2 config without Isaac ROS and GPU (sensors of "base")
+#
+# ROS_DOMAIN_ID is 42 for every service and deliberately not configurable: on domain 0 the commands
+# of the simulated Nav2 would drive the real robot.
+name: roberta-sim
+
+x-sim-env: &sim-env
+  ROS_DOMAIN_ID: "42"
+  USE_SIM_TIME: "true"
+  ROBOT_WS: /robot_ws
+
+x-ros: &ros
+  build:
+    context: ..
+    dockerfile: docker/ros.Dockerfile
+  image: roberta-sim-ros
+  network_mode: host
+  ipc: host
+  init: true
+  volumes: &ros-volumes
+    - ..:/simulation
+    - ${ROBOT_WS:-../..}:/robot_ws:ro
+    - /dev:/dev                 # the pseudo terminal of the motor bus, shared with motor-control
+  environment: &ros-env
+    <<: *sim-env
+    FASTRTPS_DEFAULT_PROFILES_FILE: /simulation/docker/fastdds_udp.xml
+    SIM_PROFILE: ${SIM_PROFILE:-base}
+
+x-robot-build: &robot-build
+  context: ..
+  dockerfile: docker/robot.Dockerfile
+# Builds the mounted repository first, so the code that runs is the code on disk
+x-robot-command: &robot-command ["bash", "-c", "cd /workspace && source /opt/ros/humble/setup.bash && bash build.sh && exec bash entrypoint.sh"]
+
+services:
+  sim-ros:
+    <<: *ros
+    container_name: sim-ros
+    privileged: true            # creates /dev/ttyDDSM210
+    environment:
+      <<: *ros-env
+      WHEELS: ${WHEELS:-emulator}
+      SCAN_MASK_STANDIN: ${SCAN_MASK_STANDIN:-true}
+    command: ["bash", "/simulation/docker/start_ros.sh"]
+
+  mock-sim:
+    <<: *ros
+    container_name: mock-sim
+    profiles: [mock]
+    command: ["bash", "-c", "exec python3 /simulation/tools/mock_sim.py --world ${WORLD:-calib} --profile $${SIM_PROFILE} ${SIM_ARGS:-}"]
+
+  isaac-sim:
+    image: nvcr.io/nvidia/isaac-sim:6.2.0       # pinned: 6.3 has no Humble
+    container_name: isaac-sim
+    profiles: [isaac]
+    network_mode: host
+    ipc: host
+    user: "1234:1234"
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]
+    environment:
+      <<: *sim-env
+      ACCEPT_EULA: ${ACCEPT_EULA:-}          # docker/sim.sh asks for it
+      OMNI_KIT_ACCEPT_EULA: ${ACCEPT_EULA:-}
+      PRIVACY_CONSENT: ${PRIVACY_CONSENT:-N}
+      ROS_DISTRO: humble
+      RMW_IMPLEMENTATION: rmw_fastrtps_cpp
+      FASTRTPS_DEFAULT_PROFILES_FILE: /simulation/docker/fastdds_udp.xml
+      DISPLAY: ${DISPLAY:-}
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ..:/simulation
+      - ${ROBOT_WS:-../..}:/robot_ws:ro
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ${ISAAC_CACHE:-~/docker/isaac-sim}/cache/main:/isaac-sim/.cache:rw
+      - ${ISAAC_CACHE:-~/docker/isaac-sim}/cache/computecache:/isaac-sim/.nv/ComputeCache:rw
+      - ${ISAAC_CACHE:-~/docker/isaac-sim}/cache/kit:/isaac-sim/kit/cache:rw
+      - ${ISAAC_CACHE:-~/docker/isaac-sim}/logs:/isaac-sim/.nvidia-omniverse/logs:rw
+      - ${ISAAC_CACHE:-~/docker/isaac-sim}/config:/isaac-sim/.nvidia-omniverse/config:rw
+      - ${ISAAC_CACHE:-~/docker/isaac-sim}/data:/isaac-sim/.local/share/ov/data:rw
+      - ${ISAAC_CACHE:-~/docker/isaac-sim}/pkg:/isaac-sim/.local/share/ov/pkg:rw
+    entrypoint: ["bash", "-c"]
+    command: ["exec /isaac-sim/python.sh /simulation/sim/run_sim.py --world ${WORLD:-calib} --profile ${SIM_PROFILE:-base} ${SIM_ARGS:-}"]
+
+  navigation-lite:
+    build: {context: .., dockerfile: docker/nav_lite.Dockerfile}
+    image: roberta-sim-nav-lite
+    container_name: navigation-lite
+    profiles: [nav-lite]
+    network_mode: host
+    ipc: host
+    init: true
+    volumes: *ros-volumes
+    environment:
+      <<: *sim-env
+      RMW_IMPLEMENTATION: rmw_cyclonedds_cpp    # like the real navigation container
+    command: ["bash", "/simulation/docker/start_nav_lite.sh"]
+
+  # ---- the robot's own containers, unchanged except for domain, clock and serial port
+  transformations:
+    extends: {file: ../../transformations/.devcontainer/docker-compose.yml, service: transformations}
+    profiles: [robot]
+    image: roberta-sim-robot
+    build: *robot-build
+    command: *robot-command
+    environment: *sim-env
+    restart: "no"
+
+  motor-control:
+    extends: {file: ../../motor_control/.devcontainer/docker-compose.yml, service: motor-control}
+    profiles: [robot]
+    image: roberta-sim-robot
+    build: *robot-build
+    command: *robot-command
+    environment:
+      <<: *sim-env
+      UART_PORT: /dev/ttyDDSM210
+    depends_on: [sim-ros]
+    restart: "no"
+
+  joy_to_twist:
+    extends: {file: ../../joy_to_twist/.devcontainer/docker-compose.yml, service: joy_to_twist}
+    profiles: [robot]
+    image: roberta-sim-robot
+    build: *robot-build
+    command: *robot-command
+    environment: *sim-env
+    restart: "no"
+
+  navigation:
+    extends: {file: ../../navigation/.devcontainer/docker-compose.yml, service: navigation}
+    profiles: [nav]
+    build:
+      args:
+        BASE_IMAGE: ${ISAAC_ROS_BASE_IMAGE:-nvcr.io/nvidia/isaac/ros:x86_64-ros2_humble_f8edad8d48e9aa1b5b240c2374c55d60}
+    environment:
+      <<: *sim-env
+      USE_REALSENSE: "false"
+      USE_VSLAM: ${USE_VSLAM:-false}
+      USE_NVBLOX: ${USE_NVBLOX:-false}
+      USE_NAVIGATION: ${USE_NAVIGATION:-true}
+    restart: "no"

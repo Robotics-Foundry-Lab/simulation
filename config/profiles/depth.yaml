@@ -1,0 +1,3 @@
+# base + depth and color, for nvblox and detection
+sensors: [lidar, tof, imu, depth, color]
+overrides: {}      # same structure as sensors.yaml, e.g. {camera: {depth: {model: ideal}}}

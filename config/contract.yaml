@@ -1,0 +1,109 @@
+# Section 2.1 of ISAAC_SIM_PLAN.md: what the robot software gets. tools/check_contract.py compares a
+# running robot or simulation with it. rate: [min, max] in Hz (header stamps). "real" replaces values
+# on the real robot (check_contract.py --real), whose drivers miss some of the round simulated rates.
+# reliability: of the publisher. best_effort for the camera and ToF still has to be confirmed on the
+# robot with `ros2 topic info -v`.
+topics:
+  /scan_raw:
+    sensors: [lidar]
+    type: sensor_msgs/msg/LaserScan
+    frame: laser
+    rate: [9.5, 10.5]
+    reliability: reliable
+    fields: {angle_min: -3.12414, angle_max: 3.14159, angle_increment: 0.0087145, range_min: 0.15, range_max: 16.0}
+    length: {ranges: 720}
+  /pointcloud:
+    sensors: [tof]
+    type: sensor_msgs/msg/PointCloud2
+    frame: tof_frame
+    rate: [21.5, 23.5]
+    reliability: best_effort
+    fields: {width: 8, height: 8, is_dense: false}
+    points: [x, y, z]
+  /camera0/gyro/sample:
+    sensors: [imu]
+    type: sensor_msgs/msg/Imu
+    frame: camera0_gyro_optical_frame
+    rate: [175, 185]
+    real: {rate: [185, 205]}
+    reliability: best_effort
+  /camera0/accel/sample:
+    sensors: [imu]
+    type: sensor_msgs/msg/Imu
+    frame: camera0_accel_optical_frame
+    rate: [58, 64]
+    reliability: best_effort
+  /camera0/realsense_splitter_node/output/infra_1: &infra
+    sensors: [infra]
+    type: sensor_msgs/msg/Image
+    frame: camera0_infra1_optical_frame
+    rate: [26, 31]
+    reliability: best_effort
+    fields: {width: 640, height: 480, encoding: mono8, step: 640}
+  /camera0/realsense_splitter_node/output/infra_2:
+    <<: *infra
+    frame: camera0_infra2_optical_frame
+  /camera0/infra1/camera_info: &infra_info
+    sensors: [infra]
+    type: sensor_msgs/msg/CameraInfo
+    frame: camera0_infra1_optical_frame
+    rate: [26, 31]
+    real: {rate: [26, 61]}
+    reliability: best_effort
+    fields: {width: 640, height: 480}
+  /camera0/infra2/camera_info:
+    <<: *infra_info
+    frame: camera0_infra2_optical_frame
+  /camera0/realsense_splitter_node/output/depth:
+    sensors: [depth]
+    type: sensor_msgs/msg/Image
+    frame: camera0_depth_optical_frame
+    rate: [26, 31]
+    reliability: best_effort
+    fields: {width: 640, height: 480, encoding: 16UC1, step: 1280}
+  /camera0/depth/camera_info:
+    sensors: [depth]
+    type: sensor_msgs/msg/CameraInfo
+    frame: camera0_depth_optical_frame
+    rate: [26, 31]
+    real: {rate: [26, 61]}
+    reliability: best_effort
+    fields: {width: 640, height: 480}
+  /camera0/color/image_raw:
+    sensors: [color]
+    type: sensor_msgs/msg/Image
+    frame: camera0_color_optical_frame
+    rate: [14, 16]
+    reliability: reliable
+    fields: {encoding: rgb8}
+  /camera0/color/image_raw/compressed:
+    sensors: [color]
+    type: sensor_msgs/msg/CompressedImage
+    frame: camera0_color_optical_frame
+    rate: [14, 16]
+  /camera0/color/camera_info:
+    sensors: [color]
+    type: sensor_msgs/msg/CameraInfo
+    frame: camera0_color_optical_frame
+    rate: [14, 16]
+    reliability: reliable
+  /odom_wheel:
+    sensors: [wheels]
+    type: nav_msgs/msg/Odometry
+    frame: odom_wheel
+    rate: [45, 55]
+  /wheel_states:
+    sensors: [wheels]
+    type: sensor_msgs/msg/JointState
+    rate: [45, 55]
+    length: {velocity: 4}
+  /clock:
+    sensors: [clock]
+    type: rosgraph_msgs/msg/Clock
+transforms:         # child frames that must be below camera0_link
+  - camera0_infra1_optical_frame
+  - camera0_infra2_optical_frame
+  - camera0_depth_optical_frame
+  - camera0_color_optical_frame
+  - camera0_gyro_optical_frame
+  - camera0_accel_optical_frame

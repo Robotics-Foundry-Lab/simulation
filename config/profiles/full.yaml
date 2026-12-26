@@ -1,0 +1,3 @@
+# all sensors, for cuVSLAM too
+sensors: [lidar, tof, imu, depth, color, infra]
+overrides: {}      # same structure as sensors.yaml, e.g. {camera: {depth: {model: ideal}}}

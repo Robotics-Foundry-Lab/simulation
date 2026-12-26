@@ -1,0 +1,11 @@
+__pycache__/
+.pytest_cache/
+# built by sim/run_sim.py, colcon and the tools
+assets/generated/
+ros/build/
+ros/install/
+ros/log/
+results/
+.env
+# left in the working directory by Isaac Sim
+*.elf

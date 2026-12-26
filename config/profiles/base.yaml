@@ -1,0 +1,3 @@
+# lidar, ToF, IMU, wheels (USE_VSLAM=false USE_NVBLOX=false)
+sensors: [lidar, tof, imu]
+overrides: {}      # same structure as sensors.yaml, e.g. {camera: {depth: {model: ideal}}}

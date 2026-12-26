@@ -1,0 +1,3 @@
+# Same sensors as full. The robot software runs on the second computer (laptop), see docs/setup.md
+sensors: [lidar, tof, imu, depth, color, infra]
+overrides: {}

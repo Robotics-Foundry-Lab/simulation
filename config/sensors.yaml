@@ -1,0 +1,95 @@
+# All sensor numbers of the simulation (ISAAC_SIM_PLAN.md, section 4). Read by sim/ (Isaac Sim), by the
+# launch file of sim_adapter and by the mock simulator, so every value exists only once.
+# [M] measured on the robot, [C] from code or CAD, [D] derived, [A] assumption that has to be checked.
+#
+# Mounting poses are NOT in here: they come from the robot's own URDF (transformations repo).
+
+rates:                          # Hz in simulated time; all divide evenly
+  physics: 180
+  render: 60
+  gyro: 180                     # real 191-194 [M]
+  accel: 60                     # real 61-62 [M]
+  tof_every_n_steps: 8          # 22.5 Hz, real 22.8 [M]
+  lidar: 10                     # [M]
+  infra: 30                     # [D]
+  depth: 30                     # [D], one render frame after infra
+  color: 15                     # [C]
+
+lidar:                          # RPLIDAR C1
+  frame: laser
+  rays: 720                     # [M]
+  near: 0.05                    # simulated; below 0.09 m or the antenna is invisible
+  far: 12.0
+  message:                      # what the real driver writes into the message [M]
+    angle_min: -3.12414
+    angle_max: 3.14159
+    angle_increment: 0.0087145
+    range_min: 0.15
+    range_max: 16.0
+    scan_time: 0.1
+  noise_limits: [0.5, 1.0, 2.0]                 # m; upper limit of each step, the last std is for beyond
+  noise_std: [0.0008, 0.0011, 0.0034, 0.015]    # m [M]
+  dropout: 0.0                  # extra rays without return; ~10 % in the test room [M] came from the room
+  # scan_mask of the robot blanks this sector of the laser frame (antenna) [M]
+  mask_deg: [-23.0, -13.0]
+
+antenna:                        # thin cylinder that the lidar sees [M: -21.7 to -14.7 deg]
+  distance: 0.09
+  angle_deg: -18.2
+  diameter: 0.011
+  z: [0.10, 0.20]               # [A]
+  color: 0.05                   # grey value [A]
+
+tof:                            # VL53L5CX
+  frame: tof_frame
+  zones: 8
+  fov_deg: 45.0
+  rays_per_zone: 5              # per axis: 5x5 rays, 1600 in total
+  near: 0.02
+  far: 4.0
+  min_hit_fraction: 0.2         # a zone needs this share of its rays to return something [A]
+  method: median                # median | strongest
+  strongest_bin: 0.05           # m, width of a group for "strongest" [A]
+  noise_limits: [0.2, 0.4]
+  noise_std: [0.002, 0.005, 0.006]              # m [M]
+  dropout_per_m: 0.05           # probability of NaN per meter of distance [A], tune to 20 % NaN [M]
+  dropout_max: 0.5
+  outdoor_blank_rows: 0         # upper rows without return (sunlight)
+
+camera:                         # RealSense D435i of this robot
+  prefix: camera0
+  principal_point: real         # centered | real; applies to the render and to camera_info together
+  near: 0.03
+  far: 30.0
+  infra:
+    width: 640
+    height: 480
+    fx: 384.909                 # [M]
+    fy: 384.909
+    cx: 326.877
+    cy: 233.514
+  baseline: 0.0502              # m, infra2 is at y = -baseline [M]
+  color_translation: [-0.0006, 0.01482, 0.00029]              # [M]
+  color_quaternion_xyzw: [-0.00502, -0.00067, 0.00328, 0.99998]
+  imu_translation: [-0.01174, -0.00552, 0.0051]               # [M]
+  color_profiles:
+    640x480: {width: 640, height: 480, fx: 614.4, fy: 614.5, cx: 326.0, cy: 238.0}               # [D]
+    1280x720: {width: 1280, height: 720, fx: 921.576, fy: 921.739, cx: 648.975, cy: 356.574}     # [M]
+  color_profile: 640x480
+  depth:
+    model: stereo               # ideal | stereo (noise added by sim_adapter)
+    min: 0.15                   # m [D]
+    max: 10.0
+    disparity_noise_px: 0.08    # [A], tune against the flat wall recordings (section 9)
+    disparity_step_px: 0.03125  # 1/32 px [A]
+  # The camera mount is loose: the true tilt in the simulator, the URDF says 14.9 deg and stays unchanged
+  tilt_deg: 20.0
+  z_error: 0.0                  # m; -0.028 reproduces the floor offset seen on the robot [M]
+
+imu:
+  accel_std: 0.013              # m/s^2 [M]
+  gyro_noise_density: 0.000244  # rad/s/sqrt(Hz) [C]
+  gyro_random_walk: 0.0000194   # rad/s^2/sqrt(Hz) [C]
+  gyro_bias: [0.002, -0.001, 0.0015]            # rad/s [A]
+
+noise_seed: 1
