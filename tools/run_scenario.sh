@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run one or more worlds from start to score: fresh simulator and SLAM for each, result in results/WORLD.json
 #
-#   tools/run_scenario.sh [--sim isaac|mock] [--profile base] [--nav lite|isaac] WORLD...
+#   tools/run_scenario.sh [--sim isaac|mock] [--profile base] [--nav lite|tof|isaac] WORLD...
 #
 # Exits with 1 when a world fails. The worlds are listed in sim/worlds.py.
 set -uo pipefail
@@ -16,7 +16,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 [ ${#worlds[@]} -gt 0 ] || { sed -n '2,6s/^# \{0,1\}//p' "$0"; exit 2; }
-[ "$nav" = lite ] && container=navigation-lite || container=navigation
+[ "$nav" = isaac ] && container=navigation || container=navigation-lite
 mkdir -p results; chmod a+rwX results
 failed=()
 trap 'docker/sim.sh down >/dev/null 2>&1' EXIT

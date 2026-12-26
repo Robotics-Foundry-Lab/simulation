@@ -14,16 +14,16 @@ flowchart LR
 
 ## Start
 
-Setup in [docs/setup.md](docs/setup.md). Then, on Ubuntu:
+Setup in [docs/setup.md](docs/setup.md). Then, in Git Bash on Windows:
 
 ```bash
-docker/sim.sh up --world calib             # Isaac Sim, robot software, Nav2, all in Docker
-docker/sim.sh check                        # are all topics as on the robot?
+docker/sim.sh up --sim windows --nav tof --world calib     # Isaac Sim on Windows, the rest in Docker
+docker/sim.sh check                                        # are all topics as on the robot?
 docker/sim.sh down
-tools/run_scenario.sh calib shoe chair     # drive to goals and score with the true position
+tools/run_scenario.sh --sim windows --nav tof calib shoe    # drive to goals and score with the true position
 ```
 
-On Windows add `--sim windows` (Isaac Sim runs outside of Docker) or `--sim mock` (without Isaac Sim).
+`--sim mock` needs no Isaac Sim. On Ubuntu, leave out `--sim`: Isaac Sim then runs in Docker too (not tested yet).
 
 Everything uses ROS domain **42**, so that no command can reach the real robot in domain 0.
 

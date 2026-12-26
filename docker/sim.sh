@@ -1,11 +1,12 @@
 #!/bin/bash
 # Start the simulation in Docker (Ubuntu; on Windows from Git Bash with --sim windows or mock).
 #
-#   docker/sim.sh up [--sim isaac|windows|mock] [--world calib] [--profile base] [--nav lite|isaac|none]
+#   docker/sim.sh up [--sim isaac|windows|mock] [--world calib] [--profile base] [--nav lite|tof|isaac|none]
 #                    [--wheels emulator|bridge] [--gui] [-- more arguments for run_sim.py]
 #   docker/sim.sh down | logs [service] | check
 #
 # --sim windows: Isaac Sim runs directly on Windows (ISAAC_PYTHON in docker/.env), everything else in Docker.
+# --nav lite: only the lidar avoids obstacles; tof: also the time-of-flight sensor; isaac: with nvblox/cuVSLAM.
 # "check" compares all topics with the contract of the profile (config/contract.yaml).
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
@@ -17,7 +18,7 @@ ALL=(--profile windows --profile isaac --profile mock --profile robot --profile 
 [ -f docker/.env ] && { set -a; source docker/.env; set +a; }
 
 fail() { echo "$*" >&2; exit 1; }
-usage() { sed -n '2,9s/^# \{0,1\}//p' "$0"; exit "${1:-0}"; }
+usage() { sed -n '2,10s/^# \{0,1\}//p' "$0"; exit "${1:-0}"; }
 
 check_isaac_host() {
     # Isaac Sim needs Vulkan ray tracing, which containers on WSL2/Docker Desktop do not get
@@ -94,6 +95,7 @@ and if you agree write OMNI_KIT_ACCEPT_EULA=YES into docker/.env."
         lite)
             # Without cuVSLAM and nvblox there is nobody to use the cameras, but they do no harm
             use+=(--profile nav-lite) ;;
+        tof) export NAV_TOF=true; use+=(--profile nav-lite) ;;
         isaac)
             use+=(--profile nav)
             case "$SIM_PROFILE" in
@@ -101,7 +103,7 @@ and if you agree write OMNI_KIT_ACCEPT_EULA=YES into docker/.env."
                 full|split|hil) export USE_NVBLOX=true USE_VSLAM=true ;;
             esac ;;
         none) ;;
-        *) fail "--nav lite, isaac or none" ;;
+        *) fail "--nav lite, tof, isaac or none" ;;
     esac
     # bridge replaces motor_control; both would answer to the same topics
     local services=()
@@ -111,7 +113,7 @@ and if you agree write OMNI_KIT_ACCEPT_EULA=YES into docker/.env."
         services=(sim-ros transformations joy_to_twist)
         case "$sim" in isaac) services+=(isaac-sim) ;; mock) services+=(mock-sim) ;;
             windows) services+=(relay relay-port) ;; esac
-        case "$nav" in lite) services+=(navigation-lite) ;; isaac) services+=(navigation) ;; esac
+        case "$nav" in lite|tof) services+=(navigation-lite) ;; isaac) services+=(navigation) ;; esac
         use+=(--profile robot)
     fi
     docker compose -f $FILE "${use[@]}" up -d "${services[@]}"

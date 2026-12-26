@@ -67,10 +67,32 @@ container `navigation-lite`:
 | `shoe` | **failed** | 0 of 1 | contact | 115.2 cm |
 | `beside` | **failed** | 0 of 1 | contact | 174.4 cm |
 
-`shoe` and `beside` fail for a real reason: this configuration (`nav2_lidar.yaml`) only uses the lidar, 15 cm above
-the floor. Low objects are only avoided with the ToF layer of `nav2_nvblox.yaml`, i.e. with `--nav isaac`. The run
+`shoe` and `beside` fail because this configuration (`nav2_lidar.yaml`) only uses the lidar, 15 cm above the floor. The run
 `shoe` looks like run 0012 on the robot: it drives onto the shoe, the wheels keep turning, and Nav2 reports success 1.7 m
 before the goal.
+
+## Low objects with the ToF layer
+
+`--nav tof`: the robot's `nav2_nvblox.yaml` without `nvblox_layer` and `camera_layer`.
+
+| World | Result | Smallest distance |
+|---|---|---|
+| `beside` | passed | 2.9 cm |
+| `chair` | passed | 5.2 cm |
+| `shoe`, run 1 | **failed**, stuck on the shoe | contact |
+| `shoe`, run 2 | goal reached after 40 s, but **touched the shoe twice** | contact |
+
+What happens at the shoe, from the recorded path of run 2:
+
+1. The ToF sensor marks the shoe, and the robot stops just in front of it. This part works.
+2. The global costmap has no ToF marking, so the planned path keeps leading straight through the shoe.
+3. When the controller gives up, the behavior tree clears the local costmap (`ClearEntireCostmap` in
+   `navigate_to_pose_aggressive.xml`), and with it the shoe. The robot creeps forward until it touches it.
+4. In run 2, the 90 degree turn of the recovery brought it onto a free path.
+
+On the robot, nvblox also puts obstacles into the global costmap. Whether it sees the shoe in time is not tested here. If it
+does not, the same will happen. Ideas to try: mark the ToF hits in the global costmap too, and do not clear fresh ToF
+hits.
 
 ## Noise after `sim_adapter`
 
@@ -94,5 +116,6 @@ With the mock simulator, all checks of `full` passed.
 
 ## Not measured yet
 
-- cuVSLAM and nvblox (phases 4 and 5), Isaac Sim in the container: need Ubuntu with an NVIDIA GPU
+- cuVSLAM and nvblox (phases 4 and 5). CUDA works in Docker on this PC, but NVIDIA does not support Isaac ROS there
+- Isaac Sim in the container: needs an Ubuntu host
 - Hardware in the loop and comparison with reality (phases 6 and 7): need the robot

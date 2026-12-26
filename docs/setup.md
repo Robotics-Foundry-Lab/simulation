@@ -8,10 +8,10 @@
 | **Windows 11, NVIDIA GPU** | installed directly on Windows (`--sim windows`) | in Docker Desktop |
 | No GPU | no | in Docker, with `--sim mock` |
 
-**Ubuntu is the better system for this.** Everything runs in Docker there, and cuVSLAM and nvblox (`--nav isaac`) are only
-supported there. Isaac Sim in Docker on Windows does not work: containers on WSL2 get CUDA
+The PC runs Windows. Everything except cuVSLAM and nvblox (`--nav isaac`) was tested there; NVIDIA supports those only on
+Linux. Isaac Sim in Docker on Windows does not work: containers on WSL2 get CUDA
 but no Vulkan from the GPU (only the CPU renderer `llvmpipe`, checked on 2026-12-26), and NVIDIA does not support
-it. A virtual machine with Ubuntu has the same problem. Installing Ubuntu as a second system on the same PC (dual boot) solves it.
+it. A virtual machine with Ubuntu has the same problem. Therefore Isaac Sim runs directly on Windows.
 
 ## Ubuntu
 
@@ -83,6 +83,7 @@ Do not start two of them at once: each needs up to 10 GB of RAM while loading.
 | `--world` | `calib`, `empty`, `shoe`, `chair`, `narrow`, `beside`, `blank_wall`, `flat` ([sim/worlds.py](../sim/worlds.py)) |
 | `--profile` | sensors: `base` (lidar, ToF, IMU), `depth`, `full`, `split`, `hil` ([config/profiles](../config/profiles)) |
 | `--nav lite` | the robot's SLAM, EKF and Nav2 configuration without Isaac ROS; small, no GPU, no cameras |
+| `--nav tof` | like `lite`, plus the time-of-flight sensor for low obstacles: the robot's `nav2_nvblox.yaml` without the two layers that need nvblox |
 | `--nav isaac` | the robot's `navigation` image for x86_64, with nvblox (`depth`) and cuVSLAM (`full`) |
 | `--wheels bridge` | replaces `motor_control` and the emulated motor bus by simple formulas |
 | `-- ...` | passed to `run_sim.py`, e.g. `-- --set camera.tilt_deg=15 --set floors.default.friction=0.6` |

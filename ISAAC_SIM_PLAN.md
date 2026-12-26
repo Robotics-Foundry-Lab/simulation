@@ -4,7 +4,7 @@ Goal: run the robot's existing software (Isaac ROS, Nav2, SLAM, ToF layer, web U
 robot whose sensors publish the same topics, frames, rates and errors as the real ones.
 
 Status 2026-12-26: phases 1 to 3 work, tested in Isaac Sim on the Windows PC. The code for phases 4 to 8 exists as far
-as it is possible without an Ubuntu PC and the robot; see [Status](#status). Start with [README.md](README.md).
+as it is possible without Isaac ROS and the robot; see [Status](#status). Start with [README.md](README.md).
 
 Written from the robot's repositories, its recorded bags, live measurements and the NVIDIA documentation of
 2026-12-26 (links in [section 12](#12-sources)).
@@ -26,7 +26,7 @@ Numbers in [docs/measurements.md](docs/measurements.md).
 | 1 Driving | done; slip and speed within the limits |
 | 2 `base` | done: contract, camera tilt, map and 10 of 10 goals. With a stand-in for `scan_mask`, whose source is only on the robot |
 | 3 Motor driver | done; the 10 minutes were run with the mock simulator, mostly standing |
-| 4 `depth` | images work and are exact. Open: nvblox, tuning of the depth noise |
+| 4 `depth` | images work and are exact; the ToF layer works in Nav2 (`--nav tof`). Open: nvblox, tuning of the depth noise |
 | 5 `full` | stereo images work. Open: cuVSLAM, `split` |
 | 6 `hil` | configuration and instructions only, not tested |
 | 7 Reality | `tools/compare_bags.py` is ready; needs recordings and the measurements of section 9 |
@@ -34,8 +34,9 @@ Numbers in [docs/measurements.md](docs/measurements.md).
 
 What was done differently from the plan:
 
-- **Windows works too** (Isaac Sim directly on Windows, ROS in Docker). Ubuntu is still the better choice, and needed for the
-  Isaac ROS packages.
+- **The PC stays on Windows** (decided 2026-12-26): Isaac Sim runs directly on Windows, ROS in Docker. Whether cuVSLAM and nvblox run
+  in Docker there has to be tried: CUDA works in the containers, but NVIDIA does not support it. Otherwise they run on the
+  laptop (`split`) or the Jetson (`hil`).
 - **Robot model:** a script writes the USD directly ([sim/robot.py](sim/robot.py)) instead of Blender, xacro and the URDF importer. The
   sensor poses still come only from the robot's URDF.
 - **Tyres:** the friction of PhysX cannot reproduce the turning, so it is computed in [sim/tyres.py](sim/tyres.py)
@@ -51,7 +52,7 @@ What was done differently from the plan:
 | Simulator | **Isaac Sim 6.2.0, pinned** | Isaac Sim 6.3 removed ROS 2 Humble and Ubuntu 22.04. The whole robot runs on Humble. Do not upgrade before the robot moves to Jazzy or Lyrical |
 | Fallback | Isaac Sim 5.1 | Also supports Humble. The sensor APIs differ, so use it only if 6.2 fails in phase 0 |
 | Computer | **PC with the RTX 4070 Super (12 GB)** runs Isaac Sim; the laptop (RTX 5070, 8 GB) is the second computer | 4 GB more GPU memory, and the laptop can take over the robot software (profile `split`) |
-| OS of the simulation PC | **Ubuntu 22.04, native** (dual boot if it runs Windows) | The documented pairing for Humble. Humble on Ubuntu 24.04 is "not supported", and the Windows + WSL2 route is deprecated |
+| OS of the simulation PC | ~~Ubuntu 22.04, native~~ **Windows 11**, see [Status](#status) | The documented pairing for Humble. Humble on Ubuntu 24.04 is "not supported", and the Windows + WSL2 route is deprecated |
 | Robot software | The existing containers, built for x86_64 | Tests the real code and config, not a copy |
 | Interface | Simulate at the **driver** boundary | Everything behind the drivers (`scan_mask`, `motor_control`, EKF, ...) runs unmodified |
 | Time | Simulated time (`/clock`) everywhere | The PC will not always reach real time |

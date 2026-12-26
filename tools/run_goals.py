@@ -52,6 +52,7 @@ class Runner(Node):
         self.distance = 0.0
         self.nearest, self.nearest_name, self.contacts, self.touching = math.inf, None, [], set()
         self.ekf, self.max_jump = None, 0.0
+        self.path = []           # [s, x, y, yaw, x of the EKF, y of the EKF], five times per second
         self.client = ActionClient(self, NavigateToPose, '/navigate_to_pose')
         self.create_subscription(Odometry, '/sim/ground_truth/odom', self.on_truth, 50)
         self.create_subscription(Odometry, '/odometry/filtered', self.on_ekf, 50)
@@ -68,6 +69,9 @@ class Runner(Node):
         if self.pose:
             self.distance += math.dist(pose[:2], self.pose[:2])
         self.pose = pose
+        t = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+        if self.ekf and (not self.path or t - self.path[-1][0] >= 0.2):
+            self.path.append([round(float(v), 3) for v in (t, *pose, *self.ekf)])
         gap, name = clearance(*pose, self.world.prims, self.robot['footprint'], self.robot['height'])
         if gap < self.nearest:
             self.nearest, self.nearest_name = gap, name
@@ -186,13 +190,13 @@ def main():
                   min_clearance_m=round(node.nearest, 3) if math.isfinite(node.nearest) else None,
                   nearest_object=node.nearest_name, distance_m=round(node.distance, 2),
                   max_ekf_jump_m=round(node.max_jump, 3),
-                  seconds=round(sum(g['seconds'] for g in result['goals']), 1))
+                  seconds=round(sum(g['seconds'] for g in result['goals']), 1), path=node.path)
     print(f'{"PASSED" if result["passed"] else "FAILED"} {world.name}: {"; ".join(problems) or "no problems"}; '
           f'min. clearance {result["min_clearance_m"]} m ({node.nearest_name})')
     print(f'map error (median, 95 %): {result["map_error_m"]} m')
     if args.json:
         Path(args.json).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.json).write_text(json.dumps(result, indent=1))
+        Path(args.json).write_text(json.dumps(result))
     node.destroy_node()
     rclpy.shutdown()
     sys.exit(not result['passed'])

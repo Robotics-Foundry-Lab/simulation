@@ -120,6 +120,7 @@ services:
     environment:
       <<: *sim-env
       RMW_IMPLEMENTATION: rmw_cyclonedds_cpp    # like the real navigation container
+      NAV_TOF: ${NAV_TOF:-false}
     command: ["bash", "/simulation/docker/start_nav_lite.sh"]
 
   # ---- the robot's own containers, unchanged except for domain, clock and serial port

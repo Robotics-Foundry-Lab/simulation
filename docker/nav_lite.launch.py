@@ -1,4 +1,7 @@
-"""The part of navigation/launch/nvblox_nav.launch.py that is left with USE_VSLAM=false USE_NVBLOX=false."""
+"""The part of navigation/launch/nvblox_nav.launch.py that is left with USE_VSLAM=false USE_NVBLOX=false.
+
+use_nvblox:=true selects nav2_nvblox.yaml, from which without_nvblox.py has removed the nvblox layers.
+"""
 
 import os
 
