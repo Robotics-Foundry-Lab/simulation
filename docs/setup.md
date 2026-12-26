@@ -94,6 +94,20 @@ Do not start two of them at once: each needs up to 10 GB of RAM while loading.
 All worlds with a score: `tools/run_scenario.sh --sim isaac calib shoe chair narrow beside blank_wall`
 (`--sim windows` on Windows).
 
+## Watching and driving
+
+    docker/sim.sh up --sim windows --world home --nav isaac --profile full --gui
+    docker/sim.sh goal 2 0        # m, seen from where the robot started
+    docker/sim.sh drive           # with the keyboard
+
+- **Feature manager** (map, 3D map, goals, saving maps): <http://localhost:8080> on Windows, <http://localhost:8081> on
+  Ubuntu. It starts together with the navigation; `NO_UI=1` leaves it out, as `tools/run_scenario.sh` does. Its code is
+  the unmodified repository. `docker/start_feature_manager.py` adapts the list of features: starting and stopping,
+  the terminal and switching off are disabled, because they would act on the real features or this computer.
+  Maps are saved in `results/maps`, not on the robot.
+- **Foxglove**: `ws://localhost:8766` on Windows, `ws://localhost:8765` on Ubuntu.
+- **Own world**: copy `home` in `sim/worlds.py`.
+
 ## Safety
 
 Everything here runs in ROS domain **42**. The containers refuse to start in domain 0, where the real robot listens.

@@ -71,7 +71,7 @@ services:
     profiles: [windows]
     network_mode: bridge
     ipc: private
-    ports: ["127.0.0.1:7042:7042", "127.0.0.1:8766:8766"]     # simulator, Foxglove
+    ports: ["127.0.0.1:7042:7042", "127.0.0.1:8766:8766", "127.0.0.1:8080:8080"]   # simulator, Foxglove, web UI
     command: ["python3", "/simulation/tools/relay.py", "--forward"]
 
   isaac-sim:
@@ -158,6 +158,28 @@ services:
     image: roberta-sim-nav-cuda
     container_name: navigation-cuda
     profiles: [nav-cuda]
+
+  # The robot's web UI with map, 3D view and goals: http://localhost:8080 (Windows) or :8081 (Ubuntu)
+  feature-manager:
+    build:
+      context: .
+      dockerfile: feature_manager.Dockerfile      # needs the image of sim-ros
+    image: roberta-sim-feature-manager
+    container_name: feature-manager
+    profiles: [ui]
+    network_mode: host
+    ipc: host
+    init: true
+    volumes:
+      - ..:/simulation
+      - ${ROBOT_WS:-../..}:/robot_ws:ro
+      - /var/run/docker.sock:/var/run/docker.sock     # state and log of the containers, saving maps
+    environment:
+      <<: *sim-env
+      RMW_IMPLEMENTATION: rmw_cyclonedds_cpp          # actions, like navigation
+      NAV_CONTAINER: ${NAV_CONTAINER:-navigation-lite}
+      FOXGLOVE_PORT: ${FOXGLOVE_PORT:-8765}
+    command: ["bash", "-c", "source /opt/ros/humble/setup.bash && exec python3 /simulation/docker/start_feature_manager.py"]
 
   # Only built, in this order (docker/sim.sh does it).
   # NVIDIA's image with fresh package lists: the Dockerfile of the navigation repository installs without

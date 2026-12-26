@@ -21,6 +21,7 @@ done
 case "$nav" in cuda|isaac) container=navigation-$nav ;; *) container=navigation-lite ;; esac
 mkdir -p results; chmod a+rwX results
 failed=()
+export NO_UI=1             # the web UI costs time and is not needed for a score
 trap 'docker/sim.sh down >/dev/null 2>&1' EXIT
 for world in "${worlds[@]}"; do
     docker/sim.sh down >/dev/null 2>&1

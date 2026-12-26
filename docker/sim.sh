@@ -5,6 +5,7 @@
 #                    [--wheels emulator|bridge] [--gui] [-- more arguments for run_sim.py]
 #   docker/sim.sh goal X Y [YAW]     send the robot there: m and degrees, seen from where it started
 #   docker/sim.sh drive              drive with the keyboard
+#   (map and goals in the browser: http://localhost:8080 on Windows, :8081 on Ubuntu)
 #   docker/sim.sh down | logs [service] | check
 #
 # --sim windows: Isaac Sim runs directly on Windows (ISAAC_PYTHON in docker/.env), everything else in Docker.
@@ -17,11 +18,11 @@ export MSYS_NO_PATHCONV=1
 export DISPLAY="${DISPLAY:-}" WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" PULSE_SERVER="${PULSE_SERVER:-}"
 cd "$(dirname "$0")/.."
 FILE=docker/compose.sim.yml
-ALL=(--profile windows --profile isaac --profile mock --profile robot --profile nav-isaac --profile nav-cuda --profile nav-lite)
+ALL=(--profile windows --profile isaac --profile mock --profile robot --profile nav-isaac --profile nav-cuda --profile nav-lite --profile ui)
 [ -f docker/.env ] && { set -a; source docker/.env; set +a; }
 
 fail() { echo "$*" >&2; exit 1; }
-usage() { sed -n '2,13s/^# \{0,1\}//p' "$0"; exit "${1:-0}"; }
+usage() { sed -n '2,14s/^# \{0,1\}//p' "$0"; exit "${1:-0}"; }
 
 check_isaac_host() {
     # Isaac Sim needs Vulkan ray tracing, which containers on WSL2/Docker Desktop do not get
@@ -124,8 +125,16 @@ and if you agree write OMNI_KIT_ACCEPT_EULA=YES into docker/.env."
         case "$nav" in lite|tof) services+=(navigation-lite) ;; cuda|isaac) services+=("navigation-$nav") ;; esac
         use+=(--profile robot)
     fi
+    if [ "$nav" != none ] && [ -z "${NO_UI:-}" ]; then
+        case "$nav" in lite|tof) export NAV_CONTAINER=navigation-lite ;; *) export NAV_CONTAINER=navigation-$nav ;; esac
+        [ "$sim" != windows ] || export FOXGLOVE_PORT=8766
+        use+=(--profile ui)
+        [ ${#services[@]} -eq 0 ] || services+=(feature-manager)
+        docker image inspect roberta-sim-ros >/dev/null 2>&1 || docker compose -f $FILE build sim-ros
+    fi
     docker compose -f $FILE "${use[@]}" up -d "${services[@]}"
     [ "$sim" != windows ] || start_windows
+    [ -z "${NAV_CONTAINER:-}" ] || echo "Map and goals: http://localhost:$([ "$sim" = windows ] && echo 8080 || echo 8081)"
     echo "Running in ROS domain 42. Stop with docker/sim.sh down"
 }
 

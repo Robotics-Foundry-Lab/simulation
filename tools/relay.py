@@ -18,7 +18,8 @@ import relay_io  # noqa: E402
 import simconfig  # noqa: E402
 
 
-FOXGLOVE = 8765
+# Foxglove and the feature manager. Two numbers each: publishing a port takes it away from the containers
+OTHERS = {8766: 8765, 8080: 8081}
 
 
 def gateway():
@@ -103,8 +104,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument('--forward', action='store_true')
     if parser.parse_args().forward:
-        # Another port outside: publishing 8765 would take it away from the navigation container
-        threading.Thread(target=forward, args=(FOXGLOVE + 1, FOXGLOVE), daemon=True).start()
+        for port, inner in OTHERS.items():
+            threading.Thread(target=forward, args=(port, inner), daemon=True).start()
         forward(relay_io.PORT, relay_io.INNER_PORT)
     server = socket.create_server(('0.0.0.0', relay_io.INNER_PORT))
     # After a restart of the simulator the time starts again: the robot software has to be restarted anyway,
