@@ -34,6 +34,7 @@ class Checker(Node):
             if set(want['sensors']) & sensors:
                 self.topics[name] = {**want, **(want.get('real', {}) if real else {})}
         self.stamps = {n: [] for n in self.topics}
+        self.arrived = {n: [] for n in self.topics}
         self.first = {}
         self.parent = {}
         qos = QoSProfile(depth=50, reliability=ReliabilityPolicy.BEST_EFFORT)
@@ -47,6 +48,7 @@ class Checker(Node):
         self.first.setdefault(name, msg)
         stamp = msg.clock if hasattr(msg, 'clock') else msg.header.stamp
         self.stamps[name].append(stamp.sec + stamp.nanosec * 1e-9)
+        self.arrived[name].append(time.monotonic())
 
     def on_tf(self, msg):
         for t in msg.transforms:
@@ -91,7 +93,7 @@ class Checker(Node):
         return found
 
     def rate(self, name):
-        s = self.stamps[name]
+        s = (self.arrived if self.topics[name].get('real_time') else self.stamps)[name]
         return (len(s) - 1) / (s[-1] - s[0]) if len(s) > 2 and s[-1] > s[0] else None
 
     def missing_transforms(self, frames):

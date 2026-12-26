@@ -5,10 +5,11 @@
 | | Isaac Sim | ROS part (robot containers, Nav2, adapter) |
 |---|---|---|
 | **Ubuntu 22.04/24.04, NVIDIA GPU** | in Docker (`--sim isaac`) | in Docker |
-| **Windows 11, NVIDIA GPU** | installed natively, checks only (below) | in Docker Desktop, with `--sim mock` |
+| **Windows 11, NVIDIA GPU** | installed directly on Windows (`--sim windows`) | in Docker Desktop |
 | No GPU | no | in Docker, with `--sim mock` |
 
-**Use Ubuntu for the full simulation.** Isaac Sim in Docker on Windows does not work: containers on WSL2 get CUDA
+**Ubuntu is the better system for this.** Everything runs in Docker there, and cuVSLAM and nvblox (`--nav isaac`) are only
+supported there. Isaac Sim in Docker on Windows does not work: containers on WSL2 get CUDA
 but no Vulkan from the GPU (only the CPU renderer `llvmpipe`, checked on 2026-12-26), and NVIDIA does not support
 it. A virtual machine with Ubuntu has the same problem. Installing Ubuntu as a second system on the same PC (dual boot) solves it.
 
@@ -26,7 +27,7 @@ it. A virtual machine with Ubuntu has the same problem. Installing Ubuntu as a s
    `joy_to_twist`, `feature_manager`), all on the branch `sim-support`. Somewhere else: set `ROBOT_WS` in `docker/.env`.
 4. Read [NVIDIA's license](https://docs.isaacsim.omniverse.nvidia.com/latest/common/licenses-isaac-sim.html). If you agree,
    write `ACCEPT_EULA=Y` into `docker/.env`.
-5. Start. The first time downloads about 20 GB and compiles shaders for some minutes.
+5. Start. The first time downloads the image of Isaac Sim and compiles shaders for some minutes.
 
    ```bash
    docker/sim.sh up --world calib --profile base          # add --gui for the window
@@ -37,20 +38,38 @@ it. A virtual machine with Ubuntu has the same problem. Installing Ubuntu as a s
 
 ## Windows
 
-Git Bash with Docker Desktop. The same commands with `--sim mock`: a small simulator without GPU that sends the same
-topics from exact geometry. It has ideal contact-free physics, so **it drives through obstacles** and says
-nothing about slip or collisions.
+Isaac Sim runs directly on Windows, everything else in Docker Desktop. Use Git Bash.
+
+1. Install Isaac Sim with Python 3.12, on a disk with at least 50 GB free:
+
+   ```bash
+   python -m venv D:/isaacsim-6.2/venv
+   D:/isaacsim-6.2/venv/Scripts/python -m pip install "isaacsim[all,extscache]==6.2.0.0" --extra-index-url https://pypi.nvidia.com
+   ```
+2. Read [NVIDIA's license](https://docs.isaacsim.omniverse.nvidia.com/latest/common/licenses-isaac-sim.html). If you agree, create `docker/.env`:
+
+   ```
+   ISAAC_PYTHON=/d/isaacsim-6.2/venv/Scripts/python.exe
+   OMNI_KIT_ACCEPT_EULA=YES
+   ```
+3. Start. The log of Isaac Sim is in `results/isaac.log`.
+
+   ```bash
+   docker/sim.sh up --sim windows --world calib      # add --gui for the window
+   docker/sim.sh check
+   docker/sim.sh down
+   ```
+
+ROS does not find its way from Windows into Docker Desktop, so Isaac Sim sends its data to `127.0.0.1:7042`, and the container
+`relay` publishes it. With the cameras (`--profile full`) this runs at about half of real time.
+
+`--sim mock` needs neither GPU nor Isaac Sim: a small simulator sends the same topics from exact geometry. It **drives
+through obstacles** and says nothing about slip or collisions.
+
+Check the sensors without ROS, after changes in `sim/`:
 
 ```bash
-docker/sim.sh up --sim mock --world calib
-```
-
-Isaac Sim itself can be checked without ROS. It is installed with pip and Python 3.12:
-
-```bash
-python -m venv D:/isaacsim-6.2/venv
-D:/isaacsim-6.2/venv/Scripts/python -m pip install "isaacsim[all,extscache]==6.2.0.0" --extra-index-url https://pypi.nvidia.com
-D:/isaacsim-6.2/venv/Scripts/python sim/run_sim.py --world calib --profile full --duration 11 \
+D:/isaacsim-6.2/venv/Scripts/python sim/run_sim.py --world calib --profile full --duration 11 --speed 0 \
     --record results/check.npz --drive "2,0,0 3,0.4,0 1,0,0 3,0,1 2,0,0"
 python tools/check_isaac.py results/check.npz --profile full
 ```
@@ -71,7 +90,8 @@ Do not start two of them at once: each needs up to 10 GB of RAM while loading.
 `flat` needs a map from `navigation/maps` and a scan from `env_reconstruction/models`, which are not in Git:
 `--world flat -- --map NAME --scene /robot_ws/env_reconstruction/models/NAME/scene.json`.
 
-All worlds with a score: `tools/run_scenario.sh --sim isaac calib shoe chair narrow beside blank_wall`.
+All worlds with a score: `tools/run_scenario.sh --sim isaac calib shoe chair narrow beside blank_wall`
+(`--sim windows` on Windows).
 
 ## Safety
 

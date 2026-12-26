@@ -1,6 +1,7 @@
 # Section 2.1 of ISAAC_SIM_PLAN.md: what the robot software gets. tools/check_contract.py compares a
 # running robot or simulation with it. rate: [min, max] in Hz (header stamps). "real" replaces values
 # on the real robot (check_contract.py --real), whose drivers miss some of the round simulated rates.
+# real_time: motor_control sends by the computer's clock, not by the simulated time.
 # reliability: of the publisher. best_effort for the camera and ToF still has to be confirmed on the
 # robot with `ros2 topic info -v`.
 topics:
@@ -92,10 +93,12 @@ topics:
     type: nav_msgs/msg/Odometry
     frame: odom_wheel
     rate: [45, 55]
+    real_time: true
   /wheel_states:
     sensors: [wheels]
     type: sensor_msgs/msg/JointState
     rate: [45, 55]
+    real_time: true
     length: {velocity: 4}
   /clock:
     sensors: [clock]

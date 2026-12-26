@@ -1,9 +1,11 @@
+import io
 import json
 import math
 
 from geometry import clearance, raycast
 import numpy as np
 import pytest
+import relay_io
 import simconfig
 import tyres
 import worlds
@@ -168,3 +170,15 @@ def test_tyre_force_stays_within_friction():
     t = tyres.for_robot(cfg, 'default', 1 / 180)
     f = t.forces((0.0, 0.0, 0.0), np.full(4, 2.0), np.full(4, 10.0))
     assert np.allclose(f[:, 0], 8.0, atol=0.01) and np.allclose(f[:, 1], 0.0, atol=1e-6)
+
+
+def test_relay_messages_survive_the_pipe():
+    image = np.arange(24, dtype=np.float32).reshape(4, 6)
+    calls = [('clock', (1.5,)), ('joint_states', (2.0, {'front_left': 1.0}, None)),
+             ('image', (2.0, 'depth', '32FC1', image))]
+    stream = io.BytesIO(b''.join(b''.join(relay_io.pack(*c)) for c in calls))
+    back = [relay_io.unpack(stream) for _ in calls]
+    assert back[0] == ('clock', [1.5]) and back[1] == ('joint_states', [2.0, {'front_left': 1.0}, None])
+    assert back[2][1][:3] == [2.0, 'depth', '32FC1'] and np.array_equal(back[2][1][3], image)
+    with pytest.raises(EOFError):
+        relay_io.unpack(stream)

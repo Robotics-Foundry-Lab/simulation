@@ -152,34 +152,46 @@ class Drive:
     """The running robot: motor targets, state, and the friction of the tyres in every physics step."""
 
     def __init__(self, cfg, world):
-        from isaacsim.core.experimental.prims import Articulation, RigidPrim
+        # The numpy interface of PhysX: the prim classes of Isaac Sim cost several times as much per step
+        from isaacsim.core.simulation_manager import SimulationManager
+        import omni.physics.tensors as tensors
+        import omni.usd
+        SimulationManager.initialize_physics()
         r = cfg['robot']
         self.names, self.radius = list(WHEELS), r['wheel_radius']
         self.dt = 1.0 / cfg['rates']['physics']
         self.limit = cfg['motor']['rpm_limit'] * 2 * math.pi / 60
-        self.art, self.base = Articulation(ROOT), RigidPrim(BASE)
-        self.wheels = RigidPrim([f'{ROOT}/{n}' for n in self.names],
-                                contact_filter_paths=['/World/floor/collider'])
-        self.dofs = self.art.get_dof_indices(self.names)
+        self.sim = tensors.create_simulation_view('numpy', stage_id=omni.usd.get_context().get_stage_id())
+        self.sim.set_subspace_roots('/')
+        self.art = self.sim.create_articulation_view(ROOT)
+        self.base = self.sim.create_rigid_body_view(BASE)
+        self.wheels = self.sim.create_rigid_body_view([f'{ROOT}/{n}' for n in self.names])
+        self.contacts = self.sim.create_rigid_contact_view([f'{ROOT}/{n}' for n in self.names])
+        for view in (self.wheels.prim_paths, self.contacts.sensor_paths):
+            if [path.split('/')[-1] for path in view] != self.names:
+                raise RuntimeError(f'Unexpected order of the wheels: {view}')
+        order = [path.split('/')[-1] for path in self.art.dof_paths[0]]
+        self.dofs = [order.index(n) for n in self.names]
+        self.targets, self.one = np.zeros((1, len(order)), np.float32), np.zeros(1, np.int32)
+        self.all = np.arange(4, dtype=np.int32)
         self.tyres = tyres.for_robot(cfg, world.floor, self.dt)
         self.loads, self.planar = np.zeros(4), np.zeros((4, 2))
 
     def set_targets(self, command):
         """{wheel name: rad/s}"""
-        target = np.clip([command.get(n, 0.0) for n in self.names], -self.limit, self.limit)
-        self.art.set_dof_velocity_targets(target[None].astype(np.float32), dof_indices=self.dofs)
+        self.targets[0, self.dofs] = np.clip([command.get(n, 0.0) for n in self.names], -self.limit, self.limit)
+        self.art.set_dof_velocity_targets(self.targets, self.one)
 
     def read(self):
         """Call after each physics step: reads the state and applies the tyre forces of the next step."""
-        self.speeds = self.art.get_dof_velocities(dof_indices=self.dofs).numpy()[0]
-        position, quat = (a.numpy()[0] for a in self.base.get_world_poses())
-        linear, angular = (a.numpy()[0] for a in self.base.get_velocities())
-        w, x, y, z = (float(c) for c in quat)
+        self.speeds = self.art.get_dof_velocities()[0, self.dofs]
+        pose, velocity = self.base.get_transforms()[0], self.base.get_velocities()[0]
+        x, y, z, w = (float(c) for c in pose[3:])
         rot = simconfig.quat_to_matrix(x, y, z, w)
-        self.position, self.quat = position, quat
-        self.linear, self.angular = rot.T @ linear, rot.T @ angular
+        self.position, self.quat = pose[:3].copy(), (w, x, y, z)
+        self.linear, self.angular = rot.T @ velocity[:3], rot.T @ velocity[3:]
         # Without friction, the contact force is the normal force. Upwards only: walls carry no weight
-        contact = self.wheels.get_net_contact_forces(dt=self.dt).numpy()
+        contact = self.contacts.get_net_contact_forces(self.dt)
         self.loads = np.maximum(contact @ rot[:, 2], 0.0)
         if self.loads.all():
             # Four wide wheels under a rigid body: how the weight spreads is undefined, and PhysX picks any
@@ -189,6 +201,6 @@ class Drive:
             gravity = rot.T @ [0.0, 0.0, -9.81]
             self.planar = self.tyres.forces((self.linear[0], self.linear[1], self.angular[2]),
                                             self.speeds * self.radius, self.loads, gravity[:2])
-            points = self.wheels.get_world_poses()[0].numpy() - self.radius * rot[:, 2]
-            self.wheels.apply_forces_and_torques_at_pos(
-                forces=(self.planar @ rot[:, :2].T).astype(np.float32), positions=points.astype(np.float32))
+            points = self.wheels.get_transforms()[:, :3] - self.radius * rot[:, 2]
+            self.wheels.apply_forces_and_torques_at_position(
+                (self.planar @ rot[:, :2].T).astype(np.float32), None, points.astype(np.float32), self.all, True)

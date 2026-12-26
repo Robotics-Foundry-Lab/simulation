@@ -32,6 +32,8 @@ def arguments():
                    help='upper limit of simulated / real time; 0 = as fast as possible')
     p.add_argument('--duration', type=float, default=0.0, help='s of simulated time, 0 = endless')
     p.add_argument('--record', help='no ROS: write all raw sensor data to this .npz file')
+    p.add_argument('--relay', nargs='?', const='127.0.0.1', metavar='HOST[:PORT]',
+                   help='for Windows: publish through tools/relay.py in Docker instead of ROS here')
     p.add_argument('--drive', default='', help='with --record: "seconds,v,w seconds,v,w ..."')
     p.add_argument('--save-usd', help='also write the built stage to this file')
     return p.parse_args()
@@ -52,7 +54,7 @@ def overrides(items):
 
 def main():
     args = arguments()
-    if not args.record and os.environ.get('ROS_DOMAIN_ID', '0') == '0':
+    if not (args.record or args.relay) and os.environ.get('ROS_DOMAIN_ID', '0') == '0':
         sys.exit('Set ROS_DOMAIN_ID (42 for the simulation): on domain 0 the real robot would listen.')
 
     from isaacsim import SimulationApp
@@ -101,6 +103,9 @@ def run(app, args, cfg, world):
         from recorder import Recorder
         program = [tuple(float(v) for v in part.split(',')) for part in args.drive.split()]
         io = Recorder(cfg, args.record, program)
+    elif args.relay:
+        from relay_io import RelayIO
+        io = RelayIO(cfg, args.relay)
     else:
         app_utils.enable_extension('isaacsim.ros2.bridge')      # brings rclpy
         app.update()
@@ -116,10 +121,16 @@ def run(app, args, cfg, world):
     lidar_sensor = lidar.RtxLidar(cfg) if 'lidar' in on else None
     cameras = camera.Cameras(cfg, poses) if on & {'infra', 'depth', 'color'} else None
 
-    # Every app update = one render frame = exactly physics / render physics steps
-    carb.settings.get_settings().set('/app/player/useFixedTimeStepping', True)
+    # Every app update = one render frame = exactly physics / render physics steps. Through the loop runner:
+    # with /app/player/useFixedTimeStepping the timeline would wait 1/60 s of real time in every frame
+    from omni.kit.loop import _loop
+    loop = _loop.acquire_loop_interface()
+    loop.set_manual_step_size(1.0 / render)
+    loop.set_manual_mode(True)
+    carb.settings.get_settings().set('/app/player/useFixedTimeStepping', False)
     timeline = omni.timeline.get_timeline_interface()
     timeline.set_time_codes_per_second(render)
+    timeline.set_target_framerate(render)
     timeline.set_end_time(1e9)
     timeline.commit()
     app_utils.play()
@@ -129,12 +140,16 @@ def run(app, args, cfg, world):
     step = [0]
     failure = []
 
+    spent = {'physics callback': 0.0, 'update': 0.0, 'sensors': 0.0}
+
     def on_step(_dt, _context):
+        begin = time.perf_counter()
         try:
             after_step(step[0])
         except Exception as exc:        # an exception in a Kit callback would only be logged
             failure.append(exc)
         step[0] += 1
+        spent['physics callback'] += time.perf_counter() - begin
 
     def after_step(n):
         t = SimulationManager.get_simulation_time()
@@ -166,7 +181,10 @@ def run(app, args, cfg, world):
         io.spin_once()
         command = io.wheel_command(now - begin if args.record else now)
         drive.set_targets(command)
+        tick = time.perf_counter()
         app.update()
+        spent['update'] += time.perf_counter() - tick
+        tick = time.perf_counter()
         t = SimulationManager.get_simulation_time()
         if lidar_sensor:
             scan = lidar_sensor.read()
@@ -175,6 +193,7 @@ def run(app, args, cfg, world):
         if cameras:
             for name, encoding, pixels in cameras.read(frame):
                 io.image(t, name, encoding, pixels)
+        spent['sensors'] += time.perf_counter() - tick
         frame += 1
         wall = time.monotonic()
         if wall - report[0] > 10:
@@ -189,7 +208,9 @@ def run(app, args, cfg, world):
                 start = wall - (t - begin) / args.speed         # do not catch up after a slow phase
     wall, simulated = time.monotonic() - start, SimulationManager.get_simulation_time() - begin
     print(json.dumps({'simulated_s': round(simulated, 2), 'frames': frame,
-                      'physics_steps': step[0] - first_steps}), flush=True)
+                      'physics_steps': step[0] - first_steps,
+                      # 'update' contains physics, its callback and rendering
+                      'ms_per_frame': {k: round(1000 * v / max(frame, 1), 2) for k, v in spent.items()}}), flush=True)
     SimulationManager.deregister_callback(callback)
     io.close()
     if failure:

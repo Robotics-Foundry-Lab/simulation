@@ -28,7 +28,7 @@ def load_config(profile: str = 'base', overrides: dict = None) -> dict:
     prof = load_yaml(ROOT / 'config' / 'profiles' / f'{profile}.yaml')
     cfg = merge(load_yaml(ROOT / 'config' / 'sensors.yaml'), load_yaml(ROOT / 'config' / 'physics.yaml'))
     cfg = merge(merge(cfg, prof.get('overrides')), overrides)
-    cfg['sensors'] = list(prof['sensors'])
+    cfg['sensors'] = list((overrides or {}).get('sensors', prof['sensors']))
     cfg['profile'] = profile
     return cfg
 

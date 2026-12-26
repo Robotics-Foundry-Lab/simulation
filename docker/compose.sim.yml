@@ -1,6 +1,7 @@
 # The whole simulation in Docker. Start it with docker/sim.sh, which checks the host first.
 #
 #   --profile isaac    Isaac Sim 6.2.0 (Ubuntu host with NVIDIA driver; NOT on Windows/WSL2: no Vulkan)
+#   --profile windows  receives the data of an Isaac Sim that runs directly on Windows
 #   --profile mock     small simulator without GPU instead of Isaac Sim (runs everywhere)
 #   --profile robot    transformations, motor_control, joy_to_twist from the neighbouring repositories
 #   --profile nav      navigation (Isaac ROS, x86_64), needs an NVIDIA GPU
@@ -54,6 +55,23 @@ services:
     container_name: mock-sim
     profiles: [mock]
     command: ["bash", "-c", "exec python3 /simulation/tools/mock_sim.py --world ${WORLD:-calib} --profile $${SIM_PROFILE} ${SIM_ARGS:-}"]
+
+  # Isaac Sim runs directly on Windows and sends its data to 127.0.0.1:7042 (sim/relay_io.py)
+  relay:
+    <<: *ros
+    container_name: relay
+    profiles: [windows]
+    restart: always
+    command: ["python3", "/simulation/tools/relay.py"]
+
+  relay-port:
+    <<: *ros
+    container_name: relay-port
+    profiles: [windows]
+    network_mode: bridge
+    ipc: private
+    ports: ["127.0.0.1:7042:7042"]
+    command: ["python3", "/simulation/tools/relay.py", "--forward"]
 
   isaac-sim:
     image: nvcr.io/nvidia/isaac-sim:6.2.0       # pinned: 6.3 has no Humble

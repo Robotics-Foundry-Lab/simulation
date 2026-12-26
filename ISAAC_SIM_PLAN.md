@@ -3,8 +3,11 @@
 Goal: run the robot's existing software (Isaac ROS, Nav2, SLAM, ToF layer, web UI) against a simulated
 robot whose sensors publish the same topics, frames, rates and errors as the real ones.
 
-Status: plan, nothing is implemented yet. Written 2026-12-26 from the robot's repositories, its recorded
-bags, live measurements and the NVIDIA documentation of that date (links in [section 12](#12-sources)).
+Status 2026-12-26: phases 1 to 3 work, tested in Isaac Sim on the Windows PC. The code for phases 4 to 8 exists as far
+as it is possible without an Ubuntu PC and the robot; see [Status](#status). Start with [README.md](README.md).
+
+Written from the robot's repositories, its recorded bags, live measurements and the NVIDIA documentation of
+2026-12-26 (links in [section 12](#12-sources)).
 
 **Isaac Sim or Isaac ROS?** *Isaac Sim* is the simulator (physics, rendering, sensors). *Isaac ROS* is
 the set of GPU packages the robot already runs (cuVSLAM, nvblox, YOLOv8). Here Isaac Sim replaces the
@@ -12,6 +15,34 @@ hardware, and the Isaac ROS side stays as it is.
 
 How sure a number is: **[M]** measured on the robot or in its bags, **[C]** from code, URDF or CAD,
 **[D]** derived from those, **[A]** assumption that must be checked.
+
+## Status
+
+Numbers in [docs/measurements.md](docs/measurements.md).
+
+| Phase | State |
+|---|---|
+| 0 PC | GPU memory of the simulator is fine (2 GB for all sensors). Open: memory of cuVSLAM and nvblox |
+| 1 Driving | done; slip and speed within the limits |
+| 2 `base` | done: contract, camera tilt, map and 10 of 10 goals. With a stand-in for `scan_mask`, whose source is only on the robot |
+| 3 Motor driver | done; the 10 minutes were run with the mock simulator, mostly standing |
+| 4 `depth` | images work and are exact. Open: nvblox, tuning of the depth noise |
+| 5 `full` | stereo images work. Open: cuVSLAM, `split` |
+| 6 `hil` | configuration and instructions only, not tested |
+| 7 Reality | `tools/compare_bags.py` is ready; needs recordings and the measurements of section 9 |
+| 8 Automation | `tools/run_scenario.sh` and six scenes work. Open: random variations, object detection, exploration |
+
+What was done differently from the plan:
+
+- **Windows works too** (Isaac Sim directly on Windows, ROS in Docker). Ubuntu is still the better choice, and needed for the
+  Isaac ROS packages.
+- **Robot model:** a script writes the USD directly ([sim/robot.py](sim/robot.py)) instead of Blender, xacro and the URDF importer. The
+  sensor poses still come only from the robot's URDF.
+- **Tyres:** the friction of PhysX cannot reproduce the turning, so it is computed in [sim/tyres.py](sim/tyres.py)
+  ([docs/skid_steer.md](docs/skid_steer.md)).
+- **Added:** a mock simulator without GPU, the container `navigation-lite` (the robot's Nav2 configuration without Isaac ROS) and
+  a start script.
+- **Missing:** world `outdoor`; the launch argument for `scan_mask` in `rplidar`, because its source is not on GitHub (nor is the ToF driver).
 
 ## 1. Decisions first
 
@@ -333,10 +364,11 @@ Finish each phase before starting the next. Commit after each phase.
 
 ### Phase 0: is the PC good enough?
 
-- [ ] On the PC, note OS, RAM, GPU memory and driver. Needed: 32 GB RAM, at least 50 GB free SSD, driver 595.58.03 (tested by NVIDIA with 6.2).
-- [ ] Install Isaac Sim 6.2.0, run the Compatibility Checker.
-- [ ] Empty scene and three cameras (2x 640x480 at 30 Hz, 1x at 15 Hz), headless. Note GPU memory and real-time factor.
+- [x] On the PC, note OS, RAM, GPU memory and driver. Needed: 32 GB RAM, at least 50 GB free SSD, driver 595.58.03 (tested by NVIDIA with 6.2).
+- [x] Install Isaac Sim 6.2.0 (Compatibility Checker not run).
+- [x] Empty scene and three cameras (2x 640x480 at 30 Hz, 1x at 15 Hz), headless. Note GPU memory and real-time factor.
 - [ ] Start in a terminal **without** ROS sourced (this selects the bundled Humble), publish `/clock`, and read it in a Humble container.
+      Only for Ubuntu; on Windows `/clock` arrives through the relay.
 - [ ] Build the `navigation` image for x86_64 and start cuVSLAM and nvblox without data. Note GPU memory.
 
 **Done when** `/clock` arrives and the memory numbers are in `docs/measurements.md`. If simulator +
@@ -344,30 +376,30 @@ cuVSLAM + nvblox exceed about 11 GB on the PC, plan `full` as `split` from the s
 
 ### Phase 1: robot that drives
 
-- [ ] Section 3: URDF, USD, wheels, `calib` world.
-- [ ] `wheel_bridge`, `/clock`, `/sim/ground_truth/odom`.
-- [ ] Calibrate slip (3.3).
+- [x] Section 3: URDF, USD, wheels, `calib` world.
+- [x] `wheel_bridge`, `/clock`, `/sim/ground_truth/odom`.
+- [x] Calibrate slip (3.3).
 
 **Done when** the gamepad drives the robot, and straight driving and slip are within the limits of 3.3.
 
 ### Phase 2: profile `base`
 
-- [ ] Lidar, ToF, IMU and `sim_adapter`; static camera transforms.
-- [ ] `use_sim_time` and `ROS_DOMAIN_ID` changes from section 6.
-- [ ] Run `transformations`, `scan_mask`, `navigation` with VSLAM and nvblox off.
+- [x] Lidar, ToF, IMU and `sim_adapter`; static camera transforms.
+- [x] `use_sim_time` and `ROS_DOMAIN_ID` changes from section 6.
+- [x] Run `transformations`, `scan_mask` (stand-in), `navigation` (as `navigation-lite`) with VSLAM and nvblox off.
 
 **Done when** `check_contract.py` passes for these sensors, `camera_tilt` finds the set tilt within 0.5 deg, the
 map of `calib` is correct within 5 cm, and Nav2 reaches 10 of 10 goals.
 
 ### Phase 3: real motor driver
 
-- [ ] `ddsm210_emulator`, replacing `wheel_bridge`.
+- [x] `ddsm210_emulator`, replacing `wheel_bridge`.
 
 **Done when** `motor_control` runs without missed replies for 10 minutes and stops the robot when commands stop.
 
 ### Phase 4: profile `depth`
 
-- [ ] Depth and color, ideal first, then with the stereo model.
+- [x] Depth and color, ideal first, then with the stereo model.
 - [ ] nvblox and all costmap layers; the first three `obstacles` scenes.
 
 **Done when** the floor produces no obstacles, and the chair base shows up in the local costmap.
@@ -397,7 +429,7 @@ of the ground truth.
 
 ### Phase 8: automation and extras
 
-- [ ] `run_scenario.sh <scene>`: headless, fixed random seed, result as JSON (goal reached, contacts, time, minimum clearance).
+- [x] `run_scenario.sh <scene>`: headless, fixed random seed, result as JSON (goal reached, contacts, time, minimum clearance).
 - [ ] Run all `obstacles` scenes before each change of the Nav2 config goes to the robot.
 - [ ] Vary friction, light, camera tilt and noise at random.
 - [ ] Object detection, frontier exploration, Environment Recording and the web UI in simulation.
@@ -417,15 +449,13 @@ of the ground truth.
 
 ```
 simulation/
-  ISAAC_SIM_PLAN.md
-  config/      sensors.yaml (all numbers from section 4), profiles/, physics.yaml
-  urdf/        roberta_sim.urdf.xacro
-  assets/      robot, sensors, worlds as USD (Git LFS, set up before the first commit of a USD)
-  sim/         run_sim.py (starts Isaac Sim), lidar.py, tof.py, camera.py, imu.py, ground_truth.py
+  ISAAC_SIM_PLAN.md, README.md
+  config/      sensors.yaml (all numbers from section 4), physics.yaml, contract.yaml, profiles/
+  sim/         run_sim.py (starts Isaac Sim), worlds.py, robot.py, tyres.py, lidar.py, tof.py, camera.py, imu.py
   ros/         sim_adapter, ddsm210_emulator, wheel_bridge (ROS 2 Humble packages)
-  tools/       check_contract.py, compare_bags.py, run_scenario.sh
-  docker/      compose.sim.yml (starts the existing containers with the simulation settings)
-  docs/        measurements.md
+  tools/       check_contract.py, check_isaac.py, mock_sim.py, run_scenario.sh, compare_bags.py, ...
+  docker/      sim.sh, compose.sim.yml (starts the existing containers with the simulation settings)
+  docs/        setup.md, measurements.md, skid_steer.md
 ```
 
 - Scenes are built by Python scripts, not clicked together, so changes are visible in Git.
