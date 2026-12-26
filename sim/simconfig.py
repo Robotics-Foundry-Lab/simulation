@@ -108,10 +108,18 @@ def sensor_poses(cfg: dict, urdf=None) -> dict:
     }
 
 
-def intrinsics(cfg: dict, name: str) -> dict:
+def color_profile(cfg: dict, wanted: str) -> str:
+    """Name in color_profiles of a COLOR_PROFILE of the navigation, e.g. 1280x720x15; the rate stays 15 Hz."""
+    name = 'x'.join(wanted.strip().split('x')[:2])
+    if name not in cfg['camera']['color_profiles']:
+        raise ValueError(f'Color profile {wanted!r}, there are {", ".join(cfg["camera"]["color_profiles"])}')
+    return name
+
+
+def intrinsics(cfg: dict, name: str, profile: str = '') -> dict:
     """Intrinsics of 'infra' (also depth) or 'color', as rendered and as published."""
     cam = cfg['camera']
-    k = dict(cam['infra'] if name == 'infra' else cam['color_profiles'][cam['color_profile']])
+    k = dict(cam['infra'] if name == 'infra' else cam['color_profiles'][profile or cam['color_profile']])
     if cam['principal_point'] == 'centered':
         k['cx'], k['cy'] = k['width'] / 2, k['height'] / 2
     return k

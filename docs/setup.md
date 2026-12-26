@@ -102,9 +102,15 @@ All worlds with a score: `tools/run_scenario.sh --sim isaac calib shoe chair nar
 
 - **Feature manager** (map, 3D map, goals, saving maps): <http://localhost:8080> on Windows, <http://localhost:8081> on
   Ubuntu. It starts together with the navigation; `NO_UI=1` leaves it out, as `tools/run_scenario.sh` does. Its code is
-  the unmodified repository. `docker/start_feature_manager.py` adapts the list of features: starting and stopping,
-  the terminal and switching off are disabled, because they would act on the real features or this computer.
-  Maps are saved in `results/maps`, not on the robot.
+  the unmodified repository. `docker/start_feature_manager.py` adapts the list of features and lets it start, stop and
+  recreate only the containers of the simulation. The terminal and switching off are disabled.
+  Maps, recordings and 3D models are saved in `results/`, not on the robot.
+  - *Navigation*: the switches work like on the robot (`--nav isaac` or `cuda`). The camera color resolution is passed
+    on to the simulator (`/sim/color_profile`), which then renders 640x480 or 1280x720. A new start empties the map.
+  - *Environment Recording* and *Frontier Exploration*: the robot's own start scripts. Exploration has
+    `blacklist_reached: true` in addition: in a big open room the center of the unexplored border is the robot itself,
+    and without it this goal is reached at once and chosen again forever.
+  - Missing: Object Detection (its image is made for the Jetson); lidar and ToF drivers, which the simulator replaces.
 - **Foxglove**: `ws://localhost:8766` on Windows, `ws://localhost:8765` on Ubuntu.
 - **Own world**: copy `home` in `sim/worlds.py`.
 - **NVIDIA's office** (31 x 88 m): `--world office`. It has to be downloaded once (0.8 GB); NVIDIA's extra license

@@ -207,7 +207,9 @@ private:
     infra_info_[0] = camera_info("infra1_info", "infra1");
     infra_info_[1] = camera_info("infra2_info", "infra2", baseline_);
     depth_info_ = camera_info("depth_info", "depth");
-    color_info_ = camera_info("color_info", "color");
+    for (const auto & p : declare_parameter("color_profiles", std::vector<std::string>{"640x480"})) {
+      color_infos_.push_back(camera_info("color_info." + p, "color"));
+    }
     for (int i : {0, 1}) {
       const std::string n = std::to_string(i + 1);
       infra_pub_[i] = create_publisher<Image>(splitter + "infra_" + n, sensor);
@@ -253,10 +255,15 @@ private:
     color_info_pub_ = create_publisher<CameraInfo>(out + "color/camera_info", reliable);
     color_sub_ = create_subscription<Image>(
       sim + "color", in, [this](Image::UniquePtr msg) {
-        if (!check(*msg, "rgb8", color_info_.width, color_info_.height)) {return;}
-        color_info_.header.stamp = msg->header.stamp;
-        msg->header.frame_id = color_info_.header.frame_id;
-        color_info_pub_->publish(color_info_);
+        // The size of the image tells which profile the simulator renders now
+        auto * info = &color_infos_.front();
+        for (auto & c : color_infos_) {
+          if (c.width == msg->width && c.height == msg->height) {info = &c;}
+        }
+        if (!check(*msg, "rgb8", info->width, info->height)) {return;}
+        info->header.stamp = msg->header.stamp;
+        msg->header.frame_id = info->header.frame_id;
+        color_info_pub_->publish(*info);
         color_pub_.publish(*msg);
       });
   }
@@ -316,7 +323,8 @@ private:
   ScanParams scan_;
   TofParams tof_;
   DepthParams depth_;
-  CameraInfo infra_info_[2], depth_info_, color_info_;
+  CameraInfo infra_info_[2], depth_info_;
+  std::vector<CameraInfo> color_infos_;
 
   rclcpp::Subscription<LaserScan>::SharedPtr scan_sub_;
   rclcpp::Subscription<Image>::SharedPtr tof_sub_, infra_sub_[2], depth_sub_, color_sub_;

@@ -15,8 +15,8 @@ import simconfig  # noqa: E402
 def adapter_parameters(cfg: dict) -> dict:
     lidar, tof, cam, rates = cfg['lidar'], cfg['tof'], cfg['camera'], cfg['rates']
 
-    def info(name):
-        k = simconfig.intrinsics(cfg, name)
+    def info(name, profile=''):
+        k = simconfig.intrinsics(cfg, name, profile)
         return [float(k[key]) for key in ('width', 'height', 'fx', 'fy', 'cx', 'cy')]
 
     params = {'use_sim_time': True, 'noise_seed': cfg['noise_seed'], 'camera': cam['prefix'],
@@ -25,7 +25,9 @@ def adapter_parameters(cfg: dict) -> dict:
               'color_transform': [float(v) for v in cam['color_translation'] + cam['color_quaternion_xyzw']],
               'imu_translation': cam['imu_translation'],
               'infra1_info': info('infra'), 'infra2_info': info('infra'), 'depth_info': info('infra'),
-              'color_info': info('color')}
+              # The navigation chooses one of them while the simulator runs
+              'color_profiles': list(cam['color_profiles'])}
+    params.update({f'color_info.{p}': info('color', p) for p in cam['color_profiles']})
     params.update({f'lidar.{k}': lidar[k] for k in
                    ('frame', 'rays', 'near', 'far', 'dropout', 'noise_limits', 'noise_std')})
     params.update({f'lidar.{k}': v for k, v in lidar['message'].items()})

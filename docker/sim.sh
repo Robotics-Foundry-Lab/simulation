@@ -18,7 +18,7 @@ export MSYS_NO_PATHCONV=1
 export DISPLAY="${DISPLAY:-}" WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" PULSE_SERVER="${PULSE_SERVER:-}"
 cd "$(dirname "$0")/.."
 FILE=docker/compose.sim.yml
-ALL=(--profile windows --profile isaac --profile mock --profile robot --profile nav-isaac --profile nav-cuda --profile nav-lite --profile ui)
+ALL=(--profile windows --profile isaac --profile mock --profile robot --profile nav-isaac --profile nav-cuda --profile nav-lite --profile ui --profile features)
 [ -f docker/.env ] && { set -a; source docker/.env; set +a; }
 
 fail() { echo "$*" >&2; exit 1; }
@@ -131,6 +131,10 @@ and if you agree write OMNI_KIT_ACCEPT_EULA=YES into docker/.env."
         use+=(--profile ui)
         [ ${#services[@]} -eq 0 ] || services+=(feature-manager)
         docker image inspect roberta-sim-ros >/dev/null 2>&1 || docker compose -f $FILE build sim-ros
+        docker image inspect roberta-sim-nav-lite >/dev/null 2>&1 || docker compose -f $FILE build navigation-lite
+        mkdir -p results/recordings results/models
+        # Only created: the web UI starts them
+        docker compose -f $FILE --profile features create frontier_exploration env_reconstruction
     fi
     docker compose -f $FILE "${use[@]}" up -d "${services[@]}"
     [ "$sim" != windows ] || start_windows

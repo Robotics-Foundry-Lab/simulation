@@ -80,7 +80,7 @@ class RelayIO:
     def __init__(self, cfg, address):
         host, _, port = address.partition(':')
         self.link, self.reader = connect((host, int(port or PORT)), cfg['profile'])
-        self.command, self.command_time = {}, None
+        self.command, self.command_time, self.color_profile = {}, None, ''
         self.dropped, self.images, self.failed = 0, 0, False
         self._queue, self._lock = queue.Queue(), threading.Lock()
         threading.Thread(target=self._receive, daemon=True).start()
@@ -90,7 +90,11 @@ class RelayIO:
     def _receive(self):
         try:
             for line in self.reader:
-                self.command_time, self.command = json.loads(line)
+                message = json.loads(line)
+                if isinstance(message, dict):
+                    self.color_profile = message['color_profile']
+                else:
+                    self.command_time, self.command = message
         except OSError:
             pass
         self.failed = True

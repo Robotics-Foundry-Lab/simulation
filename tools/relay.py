@@ -71,6 +71,9 @@ def serve(link):
             super()._on_command(msg)
             link.sendall((json.dumps([self.command_time, self.command]) + '\n').encode())
 
+        def _on_color_profile(self, msg):
+            link.sendall((json.dumps({'color_profile': msg.data}) + '\n').encode())
+
     stream = link.makefile('rb', buffering=1 << 20)
     method, values = relay_io.unpack(stream)
     if method != 'profile':

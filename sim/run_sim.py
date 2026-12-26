@@ -197,6 +197,8 @@ def run(app, args, cfg, world):
         io.spin_once()
         command = io.wheel_command(now - begin if args.record else now)
         drive.set_targets(command)
+        if cameras and not args.record and io.color_profile and io.color_profile != cameras.wanted:
+            cameras.set_color_profile(io.color_profile)
         tick = time.perf_counter()
         if args.gui and frame % 2 == 0 and step[0] > first_steps:
             # Follow the robot, but keep the direction and distance that were chosen with the mouse

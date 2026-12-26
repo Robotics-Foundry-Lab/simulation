@@ -16,6 +16,7 @@ from rclpy.node import Node
 from rclpy.qos import QoSProfile
 from rosgraph_msgs.msg import Clock
 from sensor_msgs.msg import Image, Imu, JointState, LaserScan
+from std_msgs.msg import String
 
 ENCODING_DTYPE = {'mono8': np.uint8, 'rgb8': np.uint8, '32FC1': np.float32}
 
@@ -45,6 +46,8 @@ class RosIO:
         self.command = {}            # joint -> rad/s, robot forward positive
         self.command_time = None
         self.node.create_subscription(JointState, '/sim/joint_command', self._on_command, 10)
+        self.color_profile = ''      # wanted by the navigation, e.g. 1280x720x15
+        self.node.create_subscription(String, '/sim/color_profile', self._on_color_profile, 10)
         self.dropped = 0
         self._queue = queue.Queue(maxsize=8)
         self._worker = threading.Thread(target=self._send_images, daemon=True)
@@ -53,6 +56,9 @@ class RosIO:
     def _on_command(self, msg: JointState):
         self.command = dict(zip(msg.name, msg.velocity))
         self.command_time = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+
+    def _on_color_profile(self, msg: String):
+        self.color_profile = msg.data
 
     def wheel_command(self, now: float, timeout=0.5) -> dict:
         """Latest wheel speeds; nothing if the command node died."""

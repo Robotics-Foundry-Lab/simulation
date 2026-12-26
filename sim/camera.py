@@ -41,12 +41,33 @@ class Cameras:
             self._add('infra1', 'infra', poses, self.hz if len(wanted) == 2 else rates['depth'], wanted)
         if 'infra' in on:
             self._add('infra2', 'infra', poses, rates['infra'], ['rgb'])
+        self.poses, self.color, self.wanted = poses, '', None
         if 'color' in on:
-            self._add('color', 'color', poses, rates['color'], ['rgb'])
+            self.set_color_profile(cfg['camera']['color_profile'])
 
-    def _add(self, name, kind, poses, rate, annotators):
-        k = simconfig.intrinsics(self.cfg, kind)
-        m = poses[name] @ TO_USD
+    def set_color_profile(self, wanted):
+        """Change the resolution of the color images, like COLOR_PROFILE of the navigation on the robot."""
+        self.wanted = wanted
+        try:
+            profile = simconfig.color_profile(self.cfg, wanted)
+        except ValueError as exc:
+            print(exc, flush=True)
+            return
+        name = f'color_{profile}'
+        if 'color' not in self.cfg['sensors'] or name == self.color:
+            return
+        if self.color:
+            self.sensors[self.color]._hydra_texture.hydra_texture.set_updates_enabled(False)
+        if name in self.sensors:
+            self.sensors[name]._hydra_texture.hydra_texture.set_updates_enabled(True)
+        else:
+            self._add(name, 'color', self.poses, self.cfg['rates']['color'], ['rgb'], profile)
+        self.color, self.stale = name, 2        # skip old images of the one that is used again
+        print(f'Color camera {profile}', flush=True)
+
+    def _add(self, name, kind, poses, rate, annotators, profile=''):
+        k = simconfig.intrinsics(self.cfg, kind, profile)
+        m = poses[kind if kind == 'color' else name] @ TO_USD
         attributes = {PINHOLE + n: float(k[n]) for n in ('fx', 'fy', 'cx', 'cy')}
         attributes[PINHOLE + 'imageSize'] = Gf.Vec2i(k['width'], k['height'])
         camera = RtxCamera(f'{BASE}/{name}_camera', tick_rate=float(rate),
@@ -88,7 +109,9 @@ class Cameras:
             if data is not None:
                 out.append((t, 'depth', '32FC1', data.numpy()[..., 0]))
         if 'color' in on and frame % self.every['color'] == 0:
-            data, _ = self.sensors['color'].get_data('rgb')
-            if data is not None:
+            data, _ = self.sensors[self.color].get_data('rgb')
+            if self.stale:
+                self.stale -= 1
+            elif data is not None:
                 out.append((t, 'color', 'rgb8', data.numpy()))
         return out

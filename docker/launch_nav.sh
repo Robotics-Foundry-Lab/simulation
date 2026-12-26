@@ -8,6 +8,8 @@ launch_nav() {
     echo "Waiting for the simulator"
     ros2 topic echo --once --qos-reliability best_effort /clock rosgraph_msgs/msg/Clock >/dev/null &
     pid=$!; wait $pid
+    # On the robot the camera driver gets it. The simulator changes its camera
+    ros2 topic pub --once -w 1 /sim/color_profile std_msgs/msg/String "{data: '${COLOR_PROFILE:-640x480x15}'}" >/dev/null &
     for try in 1 2 3 4; do
         log=$(mktemp)
         ros2 launch "$@" > >(tee "$log") 2>&1 &

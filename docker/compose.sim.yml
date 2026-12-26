@@ -149,6 +149,7 @@ services:
       USE_VSLAM: ${USE_VSLAM:-false}
       USE_NVBLOX: ${USE_NVBLOX:-false}
       USE_NAVIGATION: ${USE_NAVIGATION:-true}
+      COLOR_PROFILE: ${COLOR_PROFILE:-640x480x15}     # passed on to the simulator, which renders it
     entrypoint: []
     command: ["bash", "/simulation/docker/start_nav_gpu.sh"]
 
@@ -178,8 +179,38 @@ services:
       <<: *sim-env
       RMW_IMPLEMENTATION: rmw_cyclonedds_cpp          # actions, like navigation
       NAV_CONTAINER: ${NAV_CONTAINER:-navigation-lite}
+      SIM_PROFILE: ${SIM_PROFILE:-base}
       FOXGLOVE_PORT: ${FOXGLOVE_PORT:-8765}
     command: ["bash", "-c", "source /opt/ros/humble/setup.bash && exec python3 /simulation/docker/start_feature_manager.py"]
+
+  # Created by docker/sim.sh, started and stopped in the web UI. The start scripts of the robot
+  frontier_exploration: &feature
+    build: {context: ., dockerfile: features.Dockerfile}      # needs the image of navigation-lite
+    image: roberta-sim-features
+    container_name: frontier_exploration
+    profiles: [features]
+    network_mode: host
+    ipc: host
+    init: true
+    volumes:
+      - ..:/simulation
+      - ${ROBOT_WS:-../..}:/robot_ws:ro
+    environment:
+      <<: *sim-env
+      RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
+    command: ["bash", "/robot_ws/frontier_exploration/entrypoint.sh"]
+
+  env_reconstruction:
+    <<: *feature
+    container_name: env_reconstruction
+    stop_grace_period: 30s                            # closes the recording
+    environment:
+      <<: *sim-env
+      RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
+      REC_ROOT: /simulation/results/recordings
+      # Counted in real time, and the simulation runs slower: about the 7.5 per second of the robot
+      DEPTH_RATE: ${DEPTH_RATE:-4}
+    command: ["bash", "-c", "[ -f /workspace/entrypoint.sh ] || rm -rf /workspace/*; cp -r /robot_ws/env_reconstruction/{src,build.sh,entrypoint.sh} /workspace/ && exec bash /workspace/entrypoint.sh"]
 
   # Only built, in this order (docker/sim.sh does it).
   # NVIDIA's image with fresh package lists: the Dockerfile of the navigation repository installs without

@@ -182,3 +182,10 @@ def test_relay_messages_survive_the_pipe():
     assert back[2][1][:3] == [2.0, 'depth', '32FC1'] and np.array_equal(back[2][1][3], image)
     with pytest.raises(EOFError):
         relay_io.unpack(stream)
+
+def test_color_profile_of_the_navigation():
+    cfg = simconfig.load_config('full')
+    assert simconfig.color_profile(cfg, '1280x720x15') == '1280x720'
+    assert simconfig.intrinsics(cfg, 'color', '1280x720')['width'] == 1280
+    with pytest.raises(ValueError):
+        simconfig.color_profile(cfg, '1920x1080x30')
