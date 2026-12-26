@@ -19,18 +19,21 @@ How sure a number is: **[M]** measured on the robot or in its bags, **[C]** from
 |---|---|---|
 | Simulator | **Isaac Sim 6.2.0, pinned** | Isaac Sim 6.3 removed ROS 2 Humble and Ubuntu 22.04. The whole robot runs on Humble. Do not upgrade before the robot moves to Jazzy or Lyrical |
 | Fallback | Isaac Sim 5.1 | Also supports Humble. The sensor APIs differ, so use it only if 6.2 fails in phase 0 |
-| Laptop OS | **Ubuntu 22.04, native** (dual boot if it runs Windows) | The documented pairing for Humble. Humble on Ubuntu 24.04 is "not supported", and the Windows + WSL2 route is deprecated |
+| Computer | **PC with the RTX 4070 Super (12 GB)** runs Isaac Sim; the laptop (RTX 5070, 8 GB) is the second computer | 4 GB more GPU memory, and the laptop can take over the robot software (profile `split`) |
+| OS of the simulation PC | **Ubuntu 22.04, native** (dual boot if it runs Windows) | The documented pairing for Humble. Humble on Ubuntu 24.04 is "not supported", and the Windows + WSL2 route is deprecated |
 | Robot software | The existing containers, built for x86_64 | Tests the real code and config, not a copy |
 | Interface | Simulate at the **driver** boundary | Everything behind the drivers (`scan_mask`, `motor_control`, EKF, ...) runs unmodified |
-| Time | Simulated time (`/clock`) everywhere | The laptop will not always reach real time |
+| Time | Simulated time (`/clock`) everywhere | The PC will not always reach real time |
 | ROS domain | **`ROS_DOMAIN_ID=42`** for all simulation work | On domain 0 in the same network, simulated Nav2 commands would reach the real motors |
 
-### The main risk: 8 GB of GPU memory
+### The main risk: GPU memory
 
-The RTX 5070 Laptop has 8 GB. NVIDIA's minimum for Isaac Sim is an RTX 4080 with 16 GB, plus 32 GB RAM.
-The footnote ties the 16 GB to complex scenes with more than 16 megapixels per frame. This robot
-needs about 1 megapixel, so a small scene may well fit, but it is **outside the supported range**.
-Isaac ROS 3.2 on its own asks for 8 GB as well.
+NVIDIA's minimum for Isaac Sim is an RTX 4080 with 16 GB, plus 32 GB RAM. The RTX 4070 Super has 12 GB and
+the RTX 5070 Laptop 8 GB, so **both are below the supported minimum**. The footnote ties the 16 GB to complex
+scenes with more than 16 megapixels per frame. This robot needs about 1 megapixel, so a small scene may
+well fit into 12 GB. Isaac ROS 3.2 asks for a GPU with 8 GB of its own, which the laptop has.
+
+Order to try: everything on the PC first (simplest). If `full` does not fit, use `split`.
 
 The plan handles this with profiles that can be used independently:
 
@@ -39,15 +42,16 @@ The plan handles this with profiles that can be used independently:
 | `base` | lidar, ToF, IMU, wheels | SLAM, EKF, Nav2 (`USE_VSLAM=false USE_NVBLOX=false`) | Navigation tuning, exploration |
 | `depth` | + depth and color | + nvblox | Low obstacles, costmap layers |
 | `full` | + stereo infrared | + cuVSLAM | Complete stack |
-| `hil` | all | Isaac ROS and Nav2 **on the Jetson**, laptop runs only Isaac Sim | If `full` does not fit in 8 GB, and to measure real Jetson load |
+| `split` | all | Isaac Sim on the PC, Isaac ROS and Nav2 **on the laptop** | If `full` does not fit on the PC |
+| `hil` | all | Isaac Sim on the PC, Isaac ROS and Nav2 **on the Jetson** | To measure the real Jetson load |
 
-Phase 0 and phase 6 contain the measurements that decide which profiles are usable. Object detection is
-an add-on to `depth`, and not planned together with `full` on 8 GB.
+Phases 0, 5 and 6 contain the measurements that decide which profiles are usable. Object detection is
+an add-on to `depth`. Whether it also fits next to `full` has to be measured.
 
 ## 2. What has to be simulated
 
 ```
-            Isaac Sim 6.2 (laptop)                    |        robot software (unchanged)
+            Isaac Sim 6.2 (PC)                        |        robot software (unchanged)
                                                       |
  wheels <- joint targets <- DDSM210 emulator <- pty <-+- motor_control <- /cmd_vel_mux <- joy_to_twist <- Nav2
  wheel speeds ----------->  DDSM210 emulator -> pty --+> motor_control -> /odom_wheel, /wheel_states
@@ -62,7 +66,7 @@ an add-on to `depth`, and not planned together with `full` on 8 GB.
 `transformations` (URDF, `camera_tilt`), `joy_to_twist` and `scan_mask` run as on the robot. Not started
 in simulation: the RealSense driver and its splitter, `rplidar_node`, and the `vl53l5cx` container.
 
-`voice_control` only needs the laptop's microphone, so it is out of scope.
+`voice_control` only needs a microphone, so it is out of scope.
 
 ### 2.1 Topic contract
 
@@ -267,7 +271,7 @@ First step until this works: a small `wheel_bridge` that converts `/cmd_vel_mux`
 | Physics | **180 Hz** | gyro 180, accelerometer 60 (every 3rd), ToF 22.5 (every 8th) |
 | Rendering | **60 Hz** | infrared 30, depth 30 (offset by one frame), color 15, lidar 10 |
 
-All rates divide evenly, which avoids jitter. If the laptop is too slow, simulated time simply runs
+All rates divide evenly, which avoids jitter. If the PC is too slow, simulated time simply runs
 slower than real time; the message rates *in simulated time* stay correct. Therefore measure with
 `ros2 topic hz --use-sim-time`, and record the real-time factor with every test.
 
@@ -321,22 +325,22 @@ see the simulator.
 
 4. **`outdoor`** (later): uneven ground, 0.5-2 deg slope, sunlight, ToF dropouts.
 
-For 8 GB: textures of at most 1K, few lights, no large sample scenes from NVIDIA.
+To save GPU memory: textures of at most 1K, few lights, no large sample scenes from NVIDIA.
 
 ## 8. Phases
 
 Finish each phase before starting the next. Commit after each phase.
 
-### Phase 0: is the laptop good enough?
+### Phase 0: is the PC good enough?
 
-- [ ] Note OS, RAM, GPU memory and driver. Needed: 32 GB RAM, at least 50 GB free SSD, driver 595.58.03 (tested by NVIDIA with 6.2).
+- [ ] On the PC, note OS, RAM, GPU memory and driver. Needed: 32 GB RAM, at least 50 GB free SSD, driver 595.58.03 (tested by NVIDIA with 6.2).
 - [ ] Install Isaac Sim 6.2.0, run the Compatibility Checker.
 - [ ] Empty scene and three cameras (2x 640x480 at 30 Hz, 1x at 15 Hz), headless. Note GPU memory and real-time factor.
 - [ ] Start in a terminal **without** ROS sourced (this selects the bundled Humble), publish `/clock`, and read it in a Humble container.
 - [ ] Build the `navigation` image for x86_64 and start cuVSLAM and nvblox without data. Note GPU memory.
 
 **Done when** `/clock` arrives and the memory numbers are in `docs/measurements.md`. If simulator +
-cuVSLAM + nvblox exceed about 7 GB, plan `full` as `hil` from the start.
+cuVSLAM + nvblox exceed about 11 GB on the PC, plan `full` as `split` from the start.
 
 ### Phase 1: robot that drives
 
@@ -371,13 +375,17 @@ map of `calib` is correct within 5 cm, and Nav2 reaches 10 of 10 goals.
 ### Phase 5: profile `full`
 
 - [ ] Stereo infrared, cuVSLAM, complete EKF.
+- [ ] If it does not fit on the PC: `split`. Build the x86_64 containers on the laptop, connect both by Gigabit
+      Ethernet cable (camera data about 51 MB/s [D]), use domain 42 on both, and the Fast DDS UDP profile. All
+      nodes use `/clock` from the PC.
+- [ ] `motor_control` and `ddsm210_emulator` stay together on one computer: the pseudo terminal does not work over the network.
 
 **Done when** cuVSLAM tracks at 25 Hz or more (simulated time), and after a 20 m loop the EKF position is within 2 %
 of the ground truth.
 
 ### Phase 6: hardware in the loop (`hil`)
 
-- [ ] Laptop and Jetson by **Gigabit Ethernet cable**. The camera data is about 51 MB/s (400 Mbit/s) [D], too much for the robot's Wi-Fi.
+- [ ] PC and Jetson by **Gigabit Ethernet cable**. The camera data is about 51 MB/s (400 Mbit/s) [D], too much for the robot's Wi-Fi.
 - [ ] **Safety:** stop `motor-control`, `rplidar` and `vl53l5cx` on the robot, use domain 42 on both sides, and put the robot on blocks for the first test.
 - [ ] Note the Jetson's GPU memory, CPU load and rates, and compare with a real run.
 
@@ -430,7 +438,7 @@ simulation/
 
 | Risk | Sign | Response |
 |---|---|---|
-| 8 GB are not enough | out of memory, textures missing | profiles, headless, smaller textures, `hil`, or a PC with 16 GB |
+| 12 GB are not enough | out of memory, textures missing | profiles, headless, smaller textures, `split`, `hil` |
 | 6.2 and Isaac ROS 3.2 are not an officially tested pair (3.2 was validated with Isaac Sim 4.2 and 4.5) | wrong or missing messages | only standard messages cross the boundary; `check_contract.py`; fallback 5.1 |
 | Humble and Ubuntu 22.04 reach end of life in 2027 | no updates | keep the versions pinned; plan the move to Jazzy or Lyrical for robot and simulation together |
 | Simulated sensors are too perfect | works in simulation, fails on the robot | measured noise, tilt error, slip variation, phase 7 |
