@@ -16,5 +16,6 @@ done
 cd /opt/nav_ws
 colcon build --merge-install --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo
 source install/setup.bash
-exec ros2 launch navigation nvblox_nav.launch.py use_realsense:=false use_sim_time:=true \
+source /simulation/docker/launch_nav.sh
+launch_nav navigation nvblox_nav.launch.py use_realsense:=false use_sim_time:=true \
     use_vslam:="${USE_VSLAM:-false}" use_nvblox:="${USE_NVBLOX:-false}" use_navigation:="${USE_NAVIGATION:-true}"

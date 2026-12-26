@@ -93,11 +93,22 @@ def run(app, args, cfg, world):
     omni.usd.get_context().new_stage()
     app.update()
     stage = omni.usd.get_context().get_stage()
-    stage_builder.build_world(stage, world, cfg, HERE.parent / 'assets' / 'generated' / 'textures')
+    generated = HERE.parent / 'assets' / 'generated'
+    stage_builder.build_world(stage, world, cfg, generated / 'textures',
+                              Path(os.environ.get('ISAAC_ASSETS') or generated / 'isaac'))
     poses = robot.build_robot(stage, cfg, world)
+    if world.usd:
+        # Otherwise the robot drives around before the cameras see materials; minutes at the very first start
+        for _ in range(20):
+            app.update()
+        while omni.usd.get_context().get_stage_loading_status()[2] > 0:
+            app.update()
     if args.save_usd:
         Path(args.save_usd).parent.mkdir(parents=True, exist_ok=True)
         stage.Export(args.save_usd)
+    if world.exposure != 1.0:
+        settings = carb.settings.get_settings()
+        settings.set('/rtx/post/tonemap/filmIso', settings.get('/rtx/post/tonemap/filmIso') * world.exposure)
     SimulationManager.setup_simulation(dt=1.0 / physics, device='cpu')
 
     if args.record:

@@ -129,7 +129,19 @@ def add_primitive(stage, parent, p, looks, material, index):
     bind_physics(collider, material)
 
 
-def build_world(stage, world, cfg, texture_folder):
+def add_environment(stage, file):
+    """One of NVIDIA's environments. It has its own look, colliders and lights; the floor is at z = 0."""
+    if not file.is_file():
+        raise FileNotFoundError(f'{file} is missing: python tools/get_environment.py {file.parent.name}')
+    path = '/World/environment'
+    UsdGeom.Xform.Define(stage, path).GetPrim().GetReferences().AddReference(file.as_posix())
+    # The wheels need the friction of our own plane, and only one plane at the same height
+    for prim in stage.GetPrimAtPath(path).GetChildren():
+        if prim.GetName() == 'GroundPlane':
+            prim.SetActive(False)
+
+
+def build_world(stage, world, cfg, texture_folder, environments=None):
     UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
     UsdGeom.SetStageMetersPerUnit(stage, 1.0)
     stage.SetDefaultPrim(UsdGeom.Xform.Define(stage, '/World').GetPrim())
@@ -140,8 +152,9 @@ def build_world(stage, world, cfg, texture_folder):
 
     path, size = '/World/floor', (*world.size, 0.1)
     set_pose(UsdGeom.Xform.Define(stage, path).GetPrim(), simconfig.pose([0, 0, -0.05], np.eye(3)))
-    visual = box_mesh(stage, f'{path}/visual', size).GetPrim()
-    UsdShade.MaterialBindingAPI.Apply(visual).Bind(looks.get((0.5, 0.5, 0.5), world.floor_texture))
+    if not world.usd:
+        visual = box_mesh(stage, f'{path}/visual', size).GetPrim()
+        UsdShade.MaterialBindingAPI.Apply(visual).Bind(looks.get((0.5, 0.5, 0.5), world.floor_texture))
     # An endless plane: turning wheels (exact cylinders) sank into a box collider
     plane = UsdGeom.Plane.Define(stage, f'{path}/collider')
     plane.CreateAxisAttr('Z')
@@ -154,6 +167,9 @@ def build_world(stage, world, cfg, texture_folder):
     for i, p in enumerate(world.prims):
         add_primitive(stage, '/World/things', p, looks, grip if p.ramp else other, i)
 
+    if world.usd:
+        add_environment(stage, environments / world.usd)
+        return
     dome = UsdLux.DomeLight.Define(stage, '/World/Lights/dome')
     dome.CreateIntensityAttr(600.0)
     sun = UsdLux.DistantLight.Define(stage, '/World/Lights/sun')

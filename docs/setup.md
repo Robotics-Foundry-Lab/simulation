@@ -107,6 +107,15 @@ All worlds with a score: `tools/run_scenario.sh --sim isaac calib shoe chair nar
   Maps are saved in `results/maps`, not on the robot.
 - **Foxglove**: `ws://localhost:8766` on Windows, `ws://localhost:8765` on Ubuntu.
 - **Own world**: copy `home` in `sim/worlds.py`.
+- **NVIDIA's office** (31 x 88 m): `--world office`. It has to be downloaded once (0.8 GB); NVIDIA's extra license
+  allows only own use, unmodified, so it stays out of this repository:
+
+      python tools/get_environment.py Office --accept-license --to D:/isaacsim-6.2/environments
+
+  and `ISAAC_ASSETS=D:/isaacsim-6.2/environments` in `docker/.env`. Without both it goes to `assets/generated/isaac`,
+  which Isaac Sim in Docker needs. The first start takes about 4 minutes, later ones about 1. Clearance and map error
+  are not measured there. The tool also gets the others (Hospital, Simple_Warehouse, ...); each needs an entry like
+  `office` in `sim/worlds.py` with a free place to start and the exposure of the cameras.
 
 ## Safety
 

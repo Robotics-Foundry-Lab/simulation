@@ -12,4 +12,5 @@ source install/setup.bash
 if [ "${NAV_TOF:-false}" = true ]; then
     python3 /simulation/docker/without_nvblox.py install/share/navigation/config/nav2/nav2_nvblox.yaml
 fi
-exec ros2 launch /simulation/docker/nav_lite.launch.py use_nvblox:="${NAV_TOF:-false}"
+source /simulation/docker/launch_nav.sh
+launch_nav /simulation/docker/nav_lite.launch.py use_nvblox:="${NAV_TOF:-false}"

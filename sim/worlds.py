@@ -49,6 +49,8 @@ class World:
     min_clearance: float = 0.0                  # a run fails below this
     max_ekf_jump: float = 0.0                   # m between two EKF messages, 0 = not checked
     max_map_error: float = 0.0                  # m, 95 % of the occupied map cells; 0 = not checked
+    usd: str = ''                               # one of NVIDIA's environments (tools/get_environment.py)
+    exposure: float = 1.0                       # of the cameras; darker rooms need more, like with auto exposure
 
 
 def box(name, x, y, z0, sx, sy, sz, **kw):
@@ -260,7 +262,14 @@ def flat(map_yaml=None, scene_json=None, **_):
     return World('flat', 'The real home', prims, size=size)
 
 
-WORLDS = {'calib': calib, 'loop': loop, 'home': home, 'empty': empty, 'shoe': shoe_on_path, 'chair': chair_base, 'narrow': narrow_passage,
+def office(**_):
+    """31 x 88 m, 1400 m2 of it can be reached. No prims: clearance and errors of the map are not known."""
+    return World('office', "NVIDIA's office: open-plan area, corridors, meeting rooms, reception", [],
+                 start=(-13.0, 33.0, math.radians(90)), goals=[(-13.0, 37.0, math.radians(90)), (-13.0, 33.0, 0.0)],
+                 usd='Office/office.usd', exposure=10.0)
+
+
+WORLDS = {'office': office, 'calib': calib, 'loop': loop, 'home': home, 'empty': empty, 'shoe': shoe_on_path, 'chair': chair_base, 'narrow': narrow_passage,
           'beside': low_object_beside, 'blank_wall': blank_wall, 'flat': flat}
 OBSTACLE_SCENES = ('shoe', 'chair', 'narrow', 'beside', 'blank_wall')
 
