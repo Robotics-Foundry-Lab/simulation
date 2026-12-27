@@ -112,10 +112,8 @@ All worlds with a score: `tools/run_scenario.sh --sim isaac calib shoe chair nar
   - **Map**: SLAM redraws the whole map once a second, as on the robot. `MAP_UPDATE_INTERVAL` sets another interval for
     the start, but keep it at 1 s in big worlds (office, hospital, warehouse): with 0.1 s and 400 scans of the office it
     takes more than a CPU core, the position of SLAM comes seconds too late and Nav2 gives up its goals.
-  - *Environment Recording* and *Frontier Exploration*: the robot's own start scripts. Exploration has two changes
-    (`docker/explore_goal.patch`, `docker/features.Dockerfile`): in a big open room the center of the unexplored border is
-    the robot itself, a goal that is reached at once and chosen again forever. So it drives to a point of the border
-    instead, and never twice to the same goal. And it chooses goals in simulated time.
+  - *Environment Recording* and *Frontier Exploration*: the robot's own start scripts. Exploration is built with
+    the patches in `frontier_exploration/patches`. After changes there: `docker compose -f docker/compose.sim.yml build frontier_exploration`.
   - Missing: Object Detection (its image is made for the Jetson); lidar and ToF drivers, which the simulator replaces.
 - **Foxglove**: `ws://localhost:8766` on Windows, `ws://localhost:8765` on Ubuntu.
 - **Own world**: copy `home` in `sim/worlds.py`.

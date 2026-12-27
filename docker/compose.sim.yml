@@ -189,7 +189,10 @@ services:
 
   # Created by docker/sim.sh, started and stopped in the web UI. The start scripts of the robot
   frontier_exploration: &feature
-    build: {context: ., dockerfile: features.Dockerfile}      # needs the image of navigation-lite
+    build:                                            # needs the image of navigation-lite
+      context: .
+      dockerfile: features.Dockerfile
+      additional_contexts: {exploration: "${ROBOT_WS:-../..}/frontier_exploration"}
     image: roberta-sim-features
     container_name: frontier_exploration
     profiles: [features]
