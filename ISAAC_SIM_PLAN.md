@@ -315,7 +315,7 @@ Effects to expect:
 
 ## 6. Changes needed in the other repositories
 
-All of them keep today's behavior as default. Use a branch `sim-support` in each repo.
+All of them keep the behavior on the robot as default. They are merged into the main branches.
 
 | Repo | Change |
 |---|---|

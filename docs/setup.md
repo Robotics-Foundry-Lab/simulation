@@ -24,7 +24,7 @@ it. A virtual machine with Ubuntu has the same problem. Therefore Isaac Sim runs
    sudo sysctl --system
    ```
 3. Clone this repository next to the robot's repositories (`navigation`, `motor_control`, `transformations`,
-   `joy_to_twist`, `feature_manager`), all on the branch `sim-support`. Somewhere else: set `ROBOT_WS` in `docker/.env`.
+   `joy_to_twist`, `feature_manager`), all on `main` (`joy_to_twist`: `humble`). Somewhere else: set `ROBOT_WS` in `docker/.env`.
 4. Read [NVIDIA's license](https://docs.isaacsim.omniverse.nvidia.com/latest/common/licenses-isaac-sim.html). If you agree,
    write `ACCEPT_EULA=Y` into `docker/.env`.
 5. Start. The first time downloads the image of Isaac Sim and compiles shaders for some minutes.
