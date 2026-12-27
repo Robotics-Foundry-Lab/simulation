@@ -7,7 +7,7 @@ import sys
 
 import yaml
 
-GONE = {'nvblox_layer', 'camera_layer'}
+GONE = {'nvblox_layer', 'low_obstacle_layer'}
 
 
 def clean(node):

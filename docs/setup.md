@@ -80,10 +80,10 @@ Do not start two of them at once: each needs up to 10 GB of RAM while loading.
 
 | Option | Meaning |
 |---|---|
-| `--world` | `calib`, `empty`, `shoe`, `chair`, `narrow`, `beside`, `blank_wall`, `flat` ([sim/worlds.py](../sim/worlds.py)) |
+| `--world` | `calib`, `empty`, `shoe`, `chair`, `narrow`, `beside`, `corners` (around a pallet and an office chair), `blank_wall`, `flat` ([sim/worlds.py](../sim/worlds.py)) |
 | `--profile` | sensors: `base` (lidar, ToF, IMU), `depth`, `full`, `split`, `hil` ([config/profiles](../config/profiles)) |
 | `--nav lite` | the robot's SLAM, EKF and Nav2 configuration without Isaac ROS; small, no GPU, no cameras |
-| `--nav tof` | like `lite`, plus the time-of-flight sensor for low obstacles: the robot's `nav2_nvblox.yaml` without the two layers that need nvblox |
+| `--nav tof` | like `lite`, plus the time-of-flight sensor for low obstacles: the robot's `nav2_nvblox.yaml` without the layers that need nvblox or the depth image |
 | `--nav isaac` | the robot's `navigation` image for x86_64, with nvblox (`depth`) and cuVSLAM (`full`) |
 | `--wheels bridge` | replaces `motor_control` and the emulated motor bus by simple formulas |
 | `-- ...` | passed to `run_sim.py`, e.g. `-- --set camera.tilt_deg=15 --set floors.default.friction=0.6` |

@@ -174,6 +174,18 @@ def low_object_beside(**_):
                  goals=[(-0.9, 0.0, 3.14)])
 
 
+def corners(**_):
+    """Around a pallet and a chair, both ways. In a tight turn they are at the robot's front corner: too close for the
+    camera, beside the view of the ToF sensor and below the lidar."""
+    tour = [(2.0, 0.75), (3.1, 0.0), (2.0, -0.75), (0.9, 0.0), (2.0, 0.75), (3.6, 0.5), (4.6, 0.65), (5.3, 0.0),
+            (4.6, -0.65), (3.9, 0.0), (4.6, 0.65), (3.3, 0.3)]
+    return World('corners', 'Tight turns around a pallet and a chair, both lower than the lidar',
+                 room(-1.0, 6.5, -2.0, 2.0) + [
+                     box('pallet', 2.0, 0.0, 0, 1.2, 0.8, 0.14, color=(0.6, 0.45, 0.25), texture='wood')]
+                 + office_chair('chair', 4.6, 0.0, 0.4),
+                 goals=route((0.0, 0.0, 0.0), tour + tour[::-1] + [(0.0, 0.0)]))
+
+
 def blank_wall(**_):
     return World('blank_wall', 'Fast turns in front of a blank wall (cuVSLAM spikes)',
                  room(-2.5, 0.7, -2.0, 2.0, blank=('wall_front',)),
@@ -301,8 +313,8 @@ def route(start, points):
 WORLDS = {'office': office, 'hospital': hospital, 'warehouse': warehouse,
           'calib': calib, 'loop': loop, 'home': home, 'empty': empty,
           'shoe': shoe_on_path, 'chair': chair_base, 'narrow': narrow_passage,
-          'beside': low_object_beside, 'blank_wall': blank_wall, 'flat': flat}
-OBSTACLE_SCENES = ('shoe', 'chair', 'narrow', 'beside', 'blank_wall')
+          'beside': low_object_beside, 'corners': corners, 'blank_wall': blank_wall, 'flat': flat}
+OBSTACLE_SCENES = ('shoe', 'chair', 'narrow', 'beside', 'corners', 'blank_wall')
 
 
 def make_world(name, **options) -> World:

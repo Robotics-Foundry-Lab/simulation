@@ -137,7 +137,7 @@ Exploration for five minutes (about 2 min of simulated time), one run each on 20
   the finished maps of the hospital, both planners found all of 80 routes. On a map of the office with many small gaps,
   NavFn found 101 of 144 and Smac 2D all.
 - With both planners, the robot touched things that stick out below the lidar: pallets in the shelves and the base of the
-  office chair. The planner does not know them. In `home` with NavFn, it was a wall.
+  office chair. The planner did not know them, see the next section. In `home` with NavFn, it was a wall.
 - A plan takes about 10 ms with both (median on the hospital maps), at most 0.03 s with NavFn and 0.1 s with Smac 2D.
   During the drives, the slowest took 0.3 to 0.4 s with both.
 - `cost_travel_multiplier` 8: on 120 routes between the desks, the robot's center stays at least 0.36 m away from
@@ -152,6 +152,41 @@ The obstacle worlds with Smac 2D, all 10 runs passed. NavFn in brackets, from 20
 | `narrow` | 2 of 2 (1 of 1) | 12.5-12.9 cm (13.0) |
 | `beside` | 2 of 2 (1 of 2) | 2.9-3.4 cm (2.9) |
 | `loop` | 1 of 1 (3 of 3) | 61 cm (50-55) |
+
+## Obstacles below the lidar
+
+Until 2026-12-27, only few of the camera's measurements reached Nav2: of about 29 point clouds of nvblox (3 MB each), 2 arrived.
+What did arrive was forgotten as soon as the camera looked over it. Since then, `low_obstacle_layer` (in `navigation`) marks them
+from a small depth image and remembers them. World `corners`: 25 goals around a pallet and an office chair, both ways.
+
+| `corners`, near the robot | Before | Now |
+|---|---|---|
+| Outline of the chair base missing in the local costmap | 80 % | 21-26 % (1) |
+| Outline of the pallet missing | 41 % | 32-36 % (1) |
+| Chair base marked in the global costmap | 52 % | 98-99 % |
+
+(1) Last measured one version earlier, which differs only in the global costmap. Marks count within 7 cm of the true outline. Many of the
+missing ones were a little farther off, because the odometry drifts, or the camera had never seen that side.
+
+Three runs of `corners` with the last two versions: no contact, smallest gap 0.5, 5.1 and 7.6 cm, 24 or 25 of 25 goals (one ended
+35 cm off). With an earlier version, Nav2 cleared the costmap when it found no way, the marks were gone, and the robot drove into the
+chair. Now they stay, unless Nav2 keeps clearing for 20 s.
+
+Exploration of `warehouse` for five minutes, one run each:
+
+| | Smallest gap | Recoveries | Longest standstill | Driven | Mapped |
+|---|---|---|---|---|---|
+| Before | contact with a pallet | 2 | 19 s | 38 m | 295 m² |
+| Marks may reach into the robot | 1.0 cm | 74 | 24 s | 24 m | 105 m² |
+| Now: the robot's outline is free in the global costmap | 0.8 cm | 0 | under 4 s | 42 m | 139 m² |
+
+What remains:
+
+- The exploration maps less of the warehouse than before. The lidar looks through the openings of the pallets, so it chooses goals
+  behind the rows of pallets, and the robot drives along the rows looking for a way.
+- Things less than about 6 cm above the floor, such as the casters of a chair, are not marked: the camera cannot tell them from the
+  floor. The time-of-flight sensor sees them only straight ahead.
+- Not tried on the real robot yet.
 
 ## SLAM comes too late in big worlds
 

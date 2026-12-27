@@ -3,7 +3,7 @@
 set -e
 source /opt/ros/humble/setup.bash
 mkdir -p /opt/nav_ws/src
-for p in navigation dwb_clearance_critic tof_clearing_layer; do
+for p in navigation dwb_clearance_critic low_obstacle_layer tof_clearing_layer; do
     ln -sfn "/robot_ws/navigation/src/packages/$p" "/opt/nav_ws/src/$p"
 done
 cd /opt/nav_ws

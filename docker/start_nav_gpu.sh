@@ -10,7 +10,7 @@ for ws in /opt/ros_ws /workspaces/navigation/src/isaac_utils/isaac_ros_nvblox; d
     [ ! -f $ws/install/setup.bash ] || source $ws/install/setup.bash
 done
 mkdir -p /opt/nav_ws/src
-for p in navigation dwb_clearance_critic tof_clearing_layer; do
+for p in navigation dwb_clearance_critic low_obstacle_layer tof_clearing_layer; do
     ln -sfn "/robot_ws/navigation/src/packages/$p" "/opt/nav_ws/src/$p"
 done
 cd /opt/nav_ws
