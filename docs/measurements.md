@@ -155,8 +155,8 @@ The obstacle worlds with Smac 2D, all 10 runs passed. NavFn in brackets, from 20
 
 ## SLAM comes too late in big worlds
 
-The robot's `map_update_interval` of 0.1 s lets slam_toolbox redraw the whole map ten times a second. On the route of
-111 m through the office:
+With a `map_update_interval` of 0.1 s, the robot's setting until 2026-12-27, slam_toolbox redraws the whole map ten times
+a second. Since then the default is 1 s, on the robot too. On the route of 111 m through the office:
 
 | `map_update_interval` | slam_toolbox | Late positions (`Transform data too old`) | Recoveries | Route |
 |---|---|---|---|---|

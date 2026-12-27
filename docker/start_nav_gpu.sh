@@ -19,4 +19,4 @@ source install/setup.bash
 source /simulation/docker/launch_nav.sh
 launch_nav navigation nvblox_nav.launch.py use_realsense:=false use_sim_time:=true \
     use_vslam:="${USE_VSLAM:-false}" use_nvblox:="${USE_NVBLOX:-false}" use_navigation:="${USE_NAVIGATION:-true}" \
-    planner:="${NAV_PLANNER:-smac2d}" map_update_interval:="${MAP_UPDATE_INTERVAL:-0.1}"
+    planner:="${NAV_PLANNER:-smac2d}" map_update_interval:="${MAP_UPDATE_INTERVAL:-1.0}"

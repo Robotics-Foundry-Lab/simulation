@@ -109,9 +109,9 @@ All worlds with a score: `tools/run_scenario.sh --sim isaac calib shoe chair nar
     on to the simulator (`/sim/color_profile`), which then renders 640x480 or 1280x720. The path planner can
     be chosen too, also with `--nav lite`; `NAV_PLANNER=navfn` or `smac2d` sets it for the start. A new start empties
     the map.
-  - **Big worlds** (office, hospital, warehouse): start with `MAP_UPDATE_INTERVAL=1.0`. The robot's setting redraws the
-    whole map every 0.1 s. With 400 scans of the office that takes more than a CPU core, the position of SLAM comes
-    seconds too late and Nav2 gives up its goals.
+  - **Map**: SLAM redraws the whole map once a second, as on the robot. `MAP_UPDATE_INTERVAL` sets another interval for
+    the start, but keep it at 1 s in big worlds (office, hospital, warehouse): with 0.1 s and 400 scans of the office it
+    takes more than a CPU core, the position of SLAM comes seconds too late and Nav2 gives up its goals.
   - *Environment Recording* and *Frontier Exploration*: the robot's own start scripts. Exploration has two changes
     (`docker/explore_goal.patch`, `docker/features.Dockerfile`): in a big open room the center of the unexplored border is
     the robot itself, a goal that is reached at once and chosen again forever. So it drives to a point of the border
@@ -133,7 +133,7 @@ All worlds with a score: `tools/run_scenario.sh --sim isaac calib shoe chair nar
 
 ## Recording a 3D scan
 
-1. `COLOR_PROFILE=1280x720x15 MAP_UPDATE_INTERVAL=1.0 docker/sim.sh up --sim windows --world office --nav isaac --profile full`
+1. `COLOR_PROFILE=1280x720x15 docker/sim.sh up --sim windows --world office --nav isaac --profile full`
 2. Start *Environment Recording* in the web UI.
 3. Drive. This follows a route of 111 m through the northern half of the office, about 15 minutes:
 
