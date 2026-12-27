@@ -1,0 +1,36 @@
+Two changes for the simulation. 1. The timer for new goals uses simulated time.
+2. The goal is a point of the frontier, not its centroid: the one next to the centroid that is at least 1 m away from the
+robot, if there is any. In a big open room the frontier is a ring around the robot, joined by the edges of the sector
+that the antenna hides from the lidar. Its centroid is the robot, reached at once and chosen again forever.
+diff --git a/explore/src/frontier_search.cpp b/explore/src/frontier_search.cpp
+--- a/explore/src/frontier_search.cpp
++++ b/explore/src/frontier_search.cpp
+@@ -167,5 +167,20 @@
+   // average out frontier centroid
+   output.centroid.x /= output.size;
+   output.centroid.y /= output.size;
++  const auto center = output.centroid;
++  double best = std::numeric_limits<double>::infinity();
++  for (const auto& p : output.points) {
++    double d = std::hypot(p.x - center.x, p.y - center.y);
++    if (std::hypot(p.x - reference_x, p.y - reference_y) < 1.0) {
++      d += 1e6;  // only if there is nothing else
++    }
++    if (d < best) {
++      best = d;
++      output.centroid.x = p.x;
++      output.centroid.y = p.y;
++    }
++  }
+   return output;
+ }
+ 
+diff --git a/explore/src/explore.cpp b/explore/src/explore.cpp
+--- a/explore/src/explore.cpp
++++ b/explore/src/explore.cpp
+@@ -134,3 +134,3 @@
+-  exploring_timer_ = this->create_wall_timer(
+-      std::chrono::milliseconds((uint16_t)(1000.0 / planner_frequency_)),
++  exploring_timer_ = rclcpp::create_timer(  // simulated time: the simulation is slower than real time
++      this, this->get_clock(), rclcpp::Duration::from_seconds(1.0 / planner_frequency_),
+       [this]() { makePlan(); });

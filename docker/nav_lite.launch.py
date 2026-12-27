@@ -16,6 +16,8 @@ def generate_launch_description():
     share = get_package_share_directory('navigation')
     return LaunchDescription([
         DeclareLaunchArgument('use_nvblox', default_value='false'),
+        DeclareLaunchArgument('planner', default_value='smac2d'),     # smac2d or navfn
+        DeclareLaunchArgument('map_update_interval', default_value='0.1'),
         SetParameter(name='use_sim_time', value=True),
         Node(package='robot_localization', executable='ekf_node', name='ekf_filter_node', output='screen',
              parameters=[os.path.join(share, 'config', 'filtering', 'ekf.yaml')]),

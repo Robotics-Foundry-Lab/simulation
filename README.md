@@ -38,6 +38,7 @@ Everything uses ROS domain **42**, so that no command can reach the real robot i
 | [tools/](tools) | mock simulator, checks, calibration, scenarios |
 
 - [ISAAC_SIM_PLAN.md](ISAAC_SIM_PLAN.md): plan and status
+- [docs/setup.md](docs/setup.md): also driving by hand, web UI, NVIDIA's environments, recording a 3D scan
 - [docs/measurements.md](docs/measurements.md): what was tested, with numbers
 - [docs/skid_steer.md](docs/skid_steer.md): turning and tyre friction
 

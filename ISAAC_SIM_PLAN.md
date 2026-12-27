@@ -22,21 +22,20 @@ Numbers in [docs/measurements.md](docs/measurements.md).
 
 | Phase | State |
 |---|---|
-| 0 PC | GPU memory of the simulator is fine (2 GB for all sensors). Open: memory of cuVSLAM and nvblox |
+| 0 PC | GPU memory is fine: 4 to 6 GB with everything, including cuVSLAM and nvblox |
 | 1 Driving | done; slip and speed within the limits |
 | 2 `base` | done: contract, camera tilt, map and 10 of 10 goals. With a stand-in for `scan_mask`, whose source is only on the robot |
 | 3 Motor driver | done; the 10 minutes were run with the mock simulator, mostly standing |
-| 4 `depth` | images work and are exact; the ToF layer works in Nav2 (`--nav tof`). Open: nvblox, tuning of the depth noise |
-| 5 `full` | stereo images work. Open: cuVSLAM, `split` |
+| 4 `depth` | images work and are exact; the ToF layer works in Nav2 (`--nav tof`). nvblox works in Docker Desktop. Open: tuning of the depth noise |
+| 5 `full` | done on one PC: cuVSLAM, nvblox and the complete EKF in the robot's own image. Open: `split` |
 | 6 `hil` | configuration and instructions only, not tested |
 | 7 Reality | `tools/compare_bags.py` is ready; needs recordings and the measurements of section 9 |
-| 8 Automation | `tools/run_scenario.sh` and six scenes work. Open: random variations, object detection, exploration |
+| 8 Automation | `tools/run_scenario.sh` and six scenes work. Exploration, Environment Recording and the web UI work, also in NVIDIA's office, hospital and warehouse. Open: random variations, object detection |
 
 What was done differently from the plan:
 
-- **The PC stays on Windows** (decided 2026-12-26): Isaac Sim runs directly on Windows, ROS in Docker. Whether cuVSLAM and nvblox run
-  in Docker there has to be tried: CUDA works in the containers, but NVIDIA does not support it. Otherwise they run on the
-  laptop (`split`) or the Jetson (`hil`).
+- **The PC stays on Windows** (decided 2026-12-26): Isaac Sim runs directly on Windows, ROS in Docker. cuVSLAM and nvblox run
+  in Docker there too, although NVIDIA does not support it.
 - **Robot model:** a script writes the USD directly ([sim/robot.py](sim/robot.py)) instead of Blender, xacro and the URDF importer. The
   sensor poses still come only from the robot's URDF.
 - **Tyres:** the friction of PhysX cannot reproduce the turning, so it is computed in [sim/tyres.py](sim/tyres.py)
@@ -370,7 +369,7 @@ Finish each phase before starting the next. Commit after each phase.
 - [x] Empty scene and three cameras (2x 640x480 at 30 Hz, 1x at 15 Hz), headless. Note GPU memory and real-time factor.
 - [ ] Start in a terminal **without** ROS sourced (this selects the bundled Humble), publish `/clock`, and read it in a Humble container.
       Only for Ubuntu; on Windows `/clock` arrives through the relay.
-- [ ] Build the `navigation` image for x86_64 and start cuVSLAM and nvblox without data. Note GPU memory.
+- [x] Build the `navigation` image for x86_64 and start cuVSLAM and nvblox without data. Note GPU memory.
 
 **Done when** `/clock` arrives and the memory numbers are in `docs/measurements.md`. If simulator +
 cuVSLAM + nvblox exceed about 11 GB on the PC, plan `full` as `split` from the start.
@@ -401,13 +400,13 @@ map of `calib` is correct within 5 cm, and Nav2 reaches 10 of 10 goals.
 ### Phase 4: profile `depth`
 
 - [x] Depth and color, ideal first, then with the stereo model.
-- [ ] nvblox and all costmap layers; the first three `obstacles` scenes.
+- [x] nvblox and all costmap layers; the first three `obstacles` scenes.
 
 **Done when** the floor produces no obstacles, and the chair base shows up in the local costmap.
 
 ### Phase 5: profile `full`
 
-- [ ] Stereo infrared, cuVSLAM, complete EKF.
+- [x] Stereo infrared, cuVSLAM, complete EKF.
 - [ ] If it does not fit on the PC: `split`. Build the x86_64 containers on the laptop, connect both by Gigabit
       Ethernet cable (camera data about 51 MB/s [D]), use domain 42 on both, and the Fast DDS UDP profile. All
       nodes use `/clock` from the PC.
@@ -433,7 +432,8 @@ of the ground truth.
 - [x] `run_scenario.sh <scene>`: headless, fixed random seed, result as JSON (goal reached, contacts, time, minimum clearance).
 - [ ] Run all `obstacles` scenes before each change of the Nav2 config goes to the robot.
 - [ ] Vary friction, light, camera tilt and noise at random.
-- [ ] Object detection, frontier exploration, Environment Recording and the web UI in simulation.
+- [x] Frontier exploration, Environment Recording and the web UI in simulation.
+- [ ] Object detection in simulation.
 
 ## 9. To measure on the real robot
 

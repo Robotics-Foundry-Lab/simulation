@@ -18,7 +18,7 @@ GPU memory of the simulator, on top of 1.2 GB for the Windows desktop, world `ca
 | `base` | 1.6 GB | 17 ms | 0.95 without Nav2, 0.77 with Nav2 in Docker |
 | `full` | 2.0 GB | 24-27 ms | 0.65 alone, 0.5 with everything in Docker |
 
-About 8 GB are left for cuVSLAM and nvblox. **Their memory is not measured yet** (they need the Isaac ROS image).
+About 8 GB are left for cuVSLAM and nvblox. With them, everything together takes about 4 GB in `home` and 6 GB in `office`.
 
 A real-time factor of 0.5 is the lower limit for `camera_tilt` and the timeouts of `motor_control`. On Windows,
 `full` is just there. Sending the images to Docker costs part of it, which is not needed on Ubuntu.
@@ -114,8 +114,75 @@ The last two depend on the room: `calib` has neither glass nor black furniture a
 images get lost between the containers of Docker Desktop, whose network buffers cannot be enlarged. The simulator itself drops none.
 With the mock simulator, all checks of `full` passed.
 
+## Path planner: NavFn or Smac 2D
+
+Exploration for five minutes (about 2 min of simulated time), one run each on 2026-12-27, `--nav isaac --profile full`,
+`MAP_UPDATE_INTERVAL=1.0`. A recovery is one time backing up or turning on the spot.
+
+| World | Planner | Recoveries | Failed plans | Driven | Smallest gap |
+|---|---|---|---|---|---|
+| `hospital` | NavFn | 14 | 35 | 31 m | 1 cm |
+| | Smac 2D | 0 | 0 | 48 m | 35 cm |
+| `warehouse` | NavFn | 22 | 56 | 23 m | contact |
+| | Smac 2D | 2 | 0 | 37 m | contact |
+| `home` | NavFn | 4 | 2 | 15 m | contact |
+| | Smac 2D | 1 | 0 | 12 m | contact |
+| `office`, 2026-12-26, other settings (1) | NavFn | 20 | 60 | 19 m | |
+| | Smac 2D | 0 | 0 | 39 m | 2 cm |
+
+(1) `cost_travel_multiplier` 2 instead of 8, map redrawn every 0.1 s.
+
+- NavFn fails with "Failed to create a plan from potential when a legal potential was found": it knows that the goal can
+  be reached but does not find the way back through its costs. It happens mostly with goals beside unexplored places. On
+  the finished maps of the hospital, both planners found all of 80 routes. On a map of the office with many small gaps,
+  NavFn found 101 of 144 and Smac 2D all.
+- With both planners, the robot touched things that stick out below the lidar: pallets in the shelves and the base of the
+  office chair. The planner does not know them. In `home` with NavFn, it was a wall.
+- A plan takes about 10 ms with both (median on the hospital maps), at most 0.03 s with NavFn and 0.1 s with Smac 2D.
+  During the drives, the slowest took 0.3 to 0.4 s with both.
+- `cost_travel_multiplier` 8: on 120 routes between the desks, the robot's center stays at least 0.36 m away from
+  everything, with 2 only 0.16 m, with NavFn 0.30 m. The routes are 1 % longer.
+
+The obstacle worlds with Smac 2D, all 10 runs passed. NavFn in brackets, from 2026-12-26:
+
+| World | Runs | Smallest gap |
+|---|---|---|
+| `chair` | 3 of 3 (2 of 2) | 7.4-9.1 cm (4.0-5.7) |
+| `shoe` | 2 of 2 (3 of 3) | 10.5-12.7 cm (8.3-9.4) |
+| `narrow` | 2 of 2 (1 of 1) | 12.5-12.9 cm (13.0) |
+| `beside` | 2 of 2 (1 of 2) | 2.9-3.4 cm (2.9) |
+| `loop` | 1 of 1 (3 of 3) | 61 cm (50-55) |
+
+## SLAM comes too late in big worlds
+
+The robot's `map_update_interval` of 0.1 s lets slam_toolbox redraw the whole map ten times a second. On the route of
+111 m through the office:
+
+| `map_update_interval` | slam_toolbox | Late positions (`Transform data too old`) | Recoveries | Route |
+|---|---|---|---|---|
+| 0.1 s | 107 % of a core | thousands, up to 2.4 s late | 97 | stuck after a third, walls twice in the map |
+| 1.0 s | 50 % | 256 | 0 | complete, back at the start |
+
+An image was being built during the first run, which took some of the computing time, but the load stayed the same
+afterwards. The simulation runs at a third of real time, so the robot has to do three times as much per second.
+
+## 3D scan of the office
+
+Environment Recording with color in 1280x720 on that route (`run_goals.py --world office`), 2.1 GB, built with
+`env_reconstruction/host` without looking for objects. Compared with the exact triangles of the office:
+
+| | |
+|---|---|
+| Build | 18 min on the RTX 4070 Super, 4.8 million dots |
+| Dots to the nearest true surface | median 1.8 cm, 90 % below 7.1 cm (after moving the model as one piece by 17 cm and 0.7 deg) |
+| Floor | median 1.7 cm, 95 % below 3.7 cm |
+| Things between 0.5 and 1.5 m height | median 4.7 cm, 95 % below 19 cm |
+| Found camera error | direction 0.3 deg, distances 0.0 cm: the simulated camera has none |
+| Floor seen | 385 of the 741 m2 that can be reached in the northern half (52 %) |
+
+Not tested: finding objects, which needs access to SAM 3.
+
 ## Not measured yet
 
-- cuVSLAM and nvblox (phases 4 and 5). CUDA works in Docker on this PC, but NVIDIA does not support Isaac ROS there
 - Isaac Sim in the container: needs an Ubuntu host
 - Hardware in the loop and comparison with reality (phases 6 and 7): need the robot

@@ -264,12 +264,43 @@ def flat(map_yaml=None, scene_json=None, **_):
 
 def office(**_):
     """31 x 88 m, 1400 m2 of it can be reached. No prims: clearance and errors of the map are not known."""
+    start = (-13.0, 33.0, math.radians(90))
+    # 111 m through the northern half, e.g. to record it: around the desks, the north side, the rooms in the east
+    # and back into the open-plan area
+    tour = [(-18, 32.5), (-22, 35.5), (-22, 41), (-22, 47), (-17, 49), (-17, 52.5), (-13, 52.3), (-8, 52.2), (-3, 52),
+            (-1, 54), (-3, 50), (-3, 46), (-3, 42), (-3, 38), (-3, 34), (-2, 30.5), (-3.8, 28.4), (-6, 28.4), (-7, 30),
+            (-10, 31.5), (-13, 33), (-13, 40), (-13.5, 46), (-13, 38), (-13, 33)]
     return World('office', "NVIDIA's office: open-plan area, corridors, meeting rooms, reception", [],
-                 start=(-13.0, 33.0, math.radians(90)), goals=[(-13.0, 37.0, math.radians(90)), (-13.0, 33.0, 0.0)],
-                 usd='Office/office.usd', exposure=10.0)
+                 start=start, goals=route(start, tour), usd='Office/office.usd', exposure=10.0)
 
 
-WORLDS = {'office': office, 'calib': calib, 'loop': loop, 'home': home, 'empty': empty, 'shoe': shoe_on_path, 'chair': chair_base, 'narrow': narrow_passage,
+def hospital(**_):
+    """72 x 41 m, 900 m2 of it can be reached: corridors, waiting area, a few open patient rooms."""
+    start = (-4.0, 10.5, 0.0)
+    return World('hospital', "NVIDIA's hospital: long corridors, waiting area, patient rooms", [], start=start,
+                 goals=route(start, [(5, 9), (8, 5), (6, -1), (0, -1.5), (-8.5, 2), (-20, 3.5), (-23, 9), (-22, 12), (-4, 10.5)]),
+                 usd='Hospital/hospital.usd')
+
+
+def warehouse(**_):
+    """32 x 54 m, one hall. The shelves stand between y = 9 and 25 m, the rest is empty."""
+    # Between two shelves: further south, the lidar sees nothing behind the robot, which then stands outside of the map
+    start = (-12.5, 12.0, math.radians(90))
+    return World('warehouse', "NVIDIA's warehouse: a big hall with seven rows of shelves", [], start=start,
+                 goals=route(start, [(-12.5, 27.5), (-7.5, 27.5), (-7.5, 7), (-2.8, 7), (-2.8, 3), (-12.5, 3), (-12.5, 12)]),
+                 usd='Simple_Warehouse/full_warehouse.usd')
+
+
+def route(start, points):
+    """Goals at the points, each looking towards the next one."""
+    ahead = points[1:] + [start[:2]]
+    return [(float(x), float(y), start[2] if (u, v) == (x, y) else math.atan2(v - y, u - x))
+            for (x, y), (u, v) in zip(points, ahead)]
+
+
+WORLDS = {'office': office, 'hospital': hospital, 'warehouse': warehouse,
+          'calib': calib, 'loop': loop, 'home': home, 'empty': empty,
+          'shoe': shoe_on_path, 'chair': chair_base, 'narrow': narrow_passage,
           'beside': low_object_beside, 'blank_wall': blank_wall, 'flat': flat}
 OBSTACLE_SCENES = ('shoe', 'chair', 'narrow', 'beside', 'blank_wall')
 

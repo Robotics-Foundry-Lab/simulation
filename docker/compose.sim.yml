@@ -122,6 +122,8 @@ services:
       <<: *sim-env
       RMW_IMPLEMENTATION: rmw_cyclonedds_cpp    # like the real navigation container
       NAV_TOF: ${NAV_TOF:-false}
+      NAV_PLANNER: ${NAV_PLANNER:-smac2d}       # or navfn
+      MAP_UPDATE_INTERVAL: ${MAP_UPDATE_INTERVAL:-0.1}     # s, 1.0 for big worlds: SLAM comes too late otherwise
     command: ["bash", "/simulation/docker/start_nav_lite.sh"]
 
   # The robot's launch file with cuVSLAM and nvblox. navigation-isaac has the robot's own image, built for x86_64;
@@ -146,6 +148,8 @@ services:
       <<: *sim-env
       RMW_IMPLEMENTATION: rmw_cyclonedds_cpp
       NVIDIA_DRIVER_CAPABILITIES: all
+      NAV_PLANNER: ${NAV_PLANNER:-smac2d}       # or navfn
+      MAP_UPDATE_INTERVAL: ${MAP_UPDATE_INTERVAL:-0.1}     # s, 1.0 for big worlds: SLAM comes too late otherwise
       USE_VSLAM: ${USE_VSLAM:-false}
       USE_NVBLOX: ${USE_NVBLOX:-false}
       USE_NAVIGATION: ${USE_NAVIGATION:-true}

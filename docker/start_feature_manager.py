@@ -26,7 +26,8 @@ CONTAINERS = {'motor_control': 'motor-control', 'transformations': 'transformati
 def navigation_options(options):
     """Those that work with this navigation and the simulated cameras."""
     if NAVIGATION == 'navigation-lite':
-        return {}
+        # It always has Nav2, without the switch for it
+        return {'NAV_PLANNER': {k: v for k, v in options['NAV_PLANNER'].items() if k != 'visible_if'}}
     with open(f'/simulation/config/profiles/{os.environ["SIM_PROFILE"]}.yaml', encoding='utf-8') as f:
         sensors = yaml.safe_load(f)['sensors']
     needs = {'USE_VSLAM': 'infra', 'USE_NVBLOX': 'depth', 'COLOR_PROFILE': 'color'}

@@ -20,7 +20,7 @@ SERVER = 'https://omniverse-content-production.s3-us-west-2.amazonaws.com/'
 PREFIX = 'Assets/Isaac/6.2/Isaac/Environments/'
 LICENSE = 'environment-supplement-LICENSE.txt'
 # Used by the environments but outside of their folders
-SHARED = ['Skies/Clear/sunflowers_4k.hdr']
+SHARED = {'Office': ['Skies/Clear/sunflowers_4k.hdr'], 'Hospital': ['Skies/Cloudy/abandoned_parking_4k.hdr']}
 
 
 def files(prefix):
@@ -71,9 +71,11 @@ def main():
     args = p.parse_args()
     if not args.accept_license:
         sys.exit(f'Read {SERVER}{PREFIX}{LICENSE}\nand if you agree add --accept-license.')
-    wanted = [f for prefix in (LICENSE, *SHARED, args.name.strip('/') + '/') for f in files(PREFIX + prefix)]
-    if len(wanted) <= 1 + len(SHARED):
+    name = args.name.strip('/')
+    own = list(files(PREFIX + name + '/'))
+    if not own:
         sys.exit(f'There is no environment {args.name}')
+    wanted = own + [f for prefix in (LICENSE, *SHARED.get(name, [])) for f in files(PREFIX + prefix)]
     print(f'{len(wanted)} files, {sum(size for _, size in wanted) / 1e6:.0f} MB to {args.to}', flush=True)
     with ThreadPoolExecutor(16) as pool:
         problems = [r for r in pool.map(lambda f: fetch(args.to, *f), wanted) if r]

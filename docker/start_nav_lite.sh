@@ -13,4 +13,5 @@ if [ "${NAV_TOF:-false}" = true ]; then
     python3 /simulation/docker/without_nvblox.py install/share/navigation/config/nav2/nav2_nvblox.yaml
 fi
 source /simulation/docker/launch_nav.sh
-launch_nav /simulation/docker/nav_lite.launch.py use_nvblox:="${NAV_TOF:-false}"
+launch_nav /simulation/docker/nav_lite.launch.py use_nvblox:="${NAV_TOF:-false}" planner:="${NAV_PLANNER:-smac2d}" \
+    map_update_interval:="${MAP_UPDATE_INTERVAL:-0.1}"

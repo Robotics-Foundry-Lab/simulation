@@ -106,22 +106,54 @@ All worlds with a score: `tools/run_scenario.sh --sim isaac calib shoe chair nar
   recreate only the containers of the simulation. The terminal and switching off are disabled.
   Maps, recordings and 3D models are saved in `results/`, not on the robot.
   - *Navigation*: the switches work like on the robot (`--nav isaac` or `cuda`). The camera color resolution is passed
-    on to the simulator (`/sim/color_profile`), which then renders 640x480 or 1280x720. A new start empties the map.
-  - *Environment Recording* and *Frontier Exploration*: the robot's own start scripts. Exploration has
-    `blacklist_reached: true` in addition: in a big open room the center of the unexplored border is the robot itself,
-    and without it this goal is reached at once and chosen again forever.
+    on to the simulator (`/sim/color_profile`), which then renders 640x480 or 1280x720. The path planner can
+    be chosen too, also with `--nav lite`; `NAV_PLANNER=navfn` or `smac2d` sets it for the start. A new start empties
+    the map.
+  - **Big worlds** (office, hospital, warehouse): start with `MAP_UPDATE_INTERVAL=1.0`. The robot's setting redraws the
+    whole map every 0.1 s. With 400 scans of the office that takes more than a CPU core, the position of SLAM comes
+    seconds too late and Nav2 gives up its goals.
+  - *Environment Recording* and *Frontier Exploration*: the robot's own start scripts. Exploration has two changes
+    (`docker/explore_goal.patch`, `docker/features.Dockerfile`): in a big open room the center of the unexplored border is
+    the robot itself, a goal that is reached at once and chosen again forever. So it drives to a point of the border
+    instead, and never twice to the same goal. And it chooses goals in simulated time.
   - Missing: Object Detection (its image is made for the Jetson); lidar and ToF drivers, which the simulator replaces.
 - **Foxglove**: `ws://localhost:8766` on Windows, `ws://localhost:8765` on Ubuntu.
 - **Own world**: copy `home` in `sim/worlds.py`.
-- **NVIDIA's office** (31 x 88 m): `--world office`. It has to be downloaded once (0.8 GB); NVIDIA's extra license
-  allows only own use, unmodified, so it stays out of this repository:
+- **NVIDIA's environments**: `--world office` (31 x 88 m), `hospital` (72 x 41 m) and `warehouse` (32 x 54 m). They have to
+  be downloaded once. NVIDIA's extra license allows only own use, unmodified, so they stay out of this repository:
 
-      python tools/get_environment.py Office --accept-license --to D:/isaacsim-6.2/environments
+      python tools/get_environment.py Office --accept-license --to D:/isaacsim-6.2/environments             # 0.8 GB
+      python tools/get_environment.py Hospital --accept-license --to D:/isaacsim-6.2/environments           # 1.1 GB
+      python tools/get_environment.py Simple_Warehouse --accept-license --to D:/isaacsim-6.2/environments   # 0.6 GB
 
-  and `ISAAC_ASSETS=D:/isaacsim-6.2/environments` in `docker/.env`. Without both it goes to `assets/generated/isaac`,
+  and `ISAAC_ASSETS=D:/isaacsim-6.2/environments` in `docker/.env`. Without both they go to `assets/generated/isaac`,
   which Isaac Sim in Docker needs. The first start takes about 4 minutes, later ones about 1. Clearance and map error
-  are not measured there. The tool also gets the others (Hospital, Simple_Warehouse, ...); each needs an entry like
-  `office` in `sim/worlds.py` with a free place to start and the exposure of the cameras.
+  are not measured there. Others need an entry like `office` in `sim/worlds.py` with a free place to start and the
+  exposure of the cameras.
+
+## Recording a 3D scan
+
+1. `COLOR_PROFILE=1280x720x15 MAP_UPDATE_INTERVAL=1.0 docker/sim.sh up --sim windows --world office --nav isaac --profile full`
+2. Start *Environment Recording* in the web UI.
+3. Drive. This follows a route of 111 m through the northern half of the office, about 15 minutes:
+
+       docker exec navigation-isaac bash -c 'source /opt/ros/humble/setup.bash && python3 /simulation/tools/run_goals.py --world office'
+
+4. Stop the recording in the web UI. It is in `results/recordings/`.
+5. Build the model as for the real robot (README of `env_reconstruction`, in Git Bash on Windows too), and it appears
+   under *3D Scans*:
+
+       cd ../env_reconstruction/host && export MSYS_NO_PATHCONV=1
+       ./envrec.sh setup            # once
+       ./envrec.sh build --robot host.docker.internal:8080 --recording ID --no-objects
+
+   Without `--no-objects` it also looks for furniture, which needs `./envrec.sh login` with your own access to SAM 3.
+   The build takes about 20 minutes, much longer while Isaac Sim runs, as both use the GPU. Without it, copy the
+   recording by hand and send the model when the simulation runs again:
+
+       cp -r ../../simulation/results/recordings/ID work/
+       ./envrec.sh build --bag ID/bag --name Office --no-objects --no-upload
+       ./envrec.sh upload --robot host.docker.internal:8080 --recording ID
 
 ## Safety
 
