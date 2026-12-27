@@ -24,7 +24,7 @@ it. A virtual machine with Ubuntu has the same problem. Therefore Isaac Sim runs
    sudo sysctl --system
    ```
 3. Clone this repository next to the robot's repositories (`navigation`, `motor_control`, `transformations`,
-   `joy_to_twist`, `feature_manager`), all on `main` (`joy_to_twist`: `humble`). Somewhere else: set `ROBOT_WS` in `docker/.env`.
+   `joy_to_twist`, `feature_manager`, `frontier_exploration`, `env_reconstruction`), all on `main` (`joy_to_twist`: `humble`). Somewhere else: set `ROBOT_WS` in `docker/.env`.
 4. Read [NVIDIA's license](https://docs.isaacsim.omniverse.nvidia.com/latest/common/licenses-isaac-sim.html). If you agree,
    write `ACCEPT_EULA=Y` into `docker/.env`.
 5. Start. The first time downloads the image of Isaac Sim and compiles shaders for some minutes.
@@ -40,7 +40,8 @@ it. A virtual machine with Ubuntu has the same problem. Therefore Isaac Sim runs
 
 Isaac Sim runs directly on Windows, everything else in Docker Desktop. Use Git Bash.
 
-1. Install Isaac Sim with Python 3.12, on a disk with at least 50 GB free:
+1. Clone the repositories as in step 3 for [Ubuntu](#ubuntu), and install Isaac Sim with Python 3.12, on a disk with at least
+   50 GB free:
 
    ```bash
    python -m venv D:/isaacsim-6.2/venv
@@ -152,6 +153,8 @@ All worlds with a score: `tools/run_scenario.sh --sim isaac calib shoe chair nar
        cp -r ../../simulation/results/recordings/ID work/
        ./envrec.sh build --bag ID/bag --name Office --no-objects --no-upload
        ./envrec.sh upload --robot host.docker.internal:8080 --recording ID
+
+   On another PC: [README](../README.md#getting-a-recording-onto-another-pc).
 
 ## Safety
 
