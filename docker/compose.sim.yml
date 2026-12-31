@@ -247,7 +247,9 @@ services:
     image: roberta-sim-robot
     build: *robot-build
     command: *robot-command
-    environment: *sim-env
+    environment:
+      <<: *sim-env
+      CAMERA_MODEL: d435i          # the camera of config/sensors.yaml
     restart: "no"
 
   motor-control:

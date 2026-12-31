@@ -48,6 +48,8 @@ def adapted_config():
         feature = config['features'][name]
         feature.update(container=container, autostart=False, description='SIMULATION. ' + feature['description'])
         feature['requires'] = [r for r in feature.get('requires', []) if r in CONTAINERS]
+        if name == 'transformations':
+            feature['options'].pop('CAMERA_MODEL', None)    # the simulated camera is always the D435i
         if name == 'navigation':
             feature['options'] = navigation_options(feature['options'])
         features[name] = feature
